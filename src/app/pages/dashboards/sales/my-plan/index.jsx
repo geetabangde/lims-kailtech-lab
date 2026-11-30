@@ -289,7 +289,7 @@ export default function MyPlan() {
     if (type === "billing") {
       const dt = r.details || {};
       return (
-        <span className="group relative cursor-help border-b border-dotted border-gray-400">
+        <span className="group relative cursor-help border-b border-dotted border-gray-400" title={`Calibration ${inr(dt.calibration)} | Testing ${inr(dt.testing)} | Environment testing ${inr(dt.environment)}`}>
           {inr(r[k])}
           <span className="pointer-events-none absolute right-0 top-5 z-30 hidden w-60 rounded-lg border border-gray-200 bg-white p-2 text-left text-xs font-normal text-gray-700 shadow-lg group-hover:block dark:border-dark-500 dark:bg-dark-700 dark:text-dark-100">
             <span className="mb-1 block font-semibold">{dt.month ? dayjs(`${dt.month}-01`).format("MMMM YYYY") : "Last month"} (before GST)</span>
@@ -580,6 +580,7 @@ export default function MyPlan() {
                   <div className={clsx(secTitle, "flex items-center justify-between")}>
                     <span>
                       {s.title}
+                      {rows.length > 0 && <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-dark-600 dark:text-dark-100">{rows.length} row{rows.length === 1 ? "" : "s"}{rows.length > 10 ? " - scroll" : ""}</span>}
                       {s.key === "payment" && <span className="ml-2 text-[11px] font-normal text-gray-500">(outstanding fetched from Complete Ledger)</span>}
                       {s.key === "repeat" && <span className="ml-2 text-[11px] font-normal text-gray-500">(fetched from Lead Management due dates)</span>}
                     </span>
@@ -596,8 +597,9 @@ export default function MyPlan() {
                       </span>
                     )}
                   </div>
+                  <div className="max-h-[560px] overflow-auto">
                   <table className="w-full text-sm">
-                    <thead className={head}>
+                    <thead className={clsx(head, "sticky top-0 z-10")}>
                       <tr>
                         {s.cols.map((c) => (
                           <th key={c[0]} className={clsx(th, MONEYISH.includes(c[2]) && "text-right")}>
@@ -636,7 +638,7 @@ export default function MyPlan() {
                         ))
                       )}
                     </tbody>
-                    <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-semibold dark:border-dark-500 dark:bg-dark-700">
+                    <tfoot className="sticky bottom-0 z-10 border-t-2 border-gray-300 bg-gray-50 font-semibold dark:border-dark-500 dark:bg-dark-700">
                       <tr>
                         {s.cols.map((c, i) => (
                           <td key={c[0]} className={clsx(td, MONEYISH.includes(c[2]) && "text-right")}>
@@ -647,6 +649,7 @@ export default function MyPlan() {
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
                 </div>
               );
             })}
