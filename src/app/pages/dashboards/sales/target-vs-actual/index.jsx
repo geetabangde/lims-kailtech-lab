@@ -69,6 +69,55 @@ export default function TargetVsActual() {
   const open = (r, kind) => setDetail({ bd_id: r.bd_id, name: r.name, kind });
   const link = "cursor-pointer text-primary-600 hover:underline";
 
+  // Step 4: bell reminders to salespersons with a target who have not submitted their plan / are more than 10 points behind pace
+  const [sending, setSending] = useState(false);
+  const sendReminders = async () => {
+    if (!window.confirm("Send a reminder (bell notification) to every salesperson whose plan is not submitted or who is far behind pace this month?")) return;
+    try {
+      setSending(true);
+      const res = await axios.post("/sales-target/send-reminders", { month });
+      if (res.data?.status) {
+        const s = res.data.sent || {};
+        const who = [
+          s.not_submitted?.length ? `plan not submitted: ${s.not_submitted.join(", ")}` : "",
+          s.behind_pace?.length ? `behind pace: ${s.behind_pace.join(", ")}` : "",
+        ].filter(Boolean);
+        toast.success(`${res.data.message}${who.length ? ` (${who.join("; ")})` : ""}`);
+      } else toast.error(res.data?.message || "Could not send reminders");
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not send reminders");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // Step 4: clean printable report for the monthly meeting (browser "Save as PDF")
+  const printReport = () => {
+    const esc = (v) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+    const p = (v) => (v === null || v === undefined ? "-" : `${v}%`);
+    const rowsHtml = list
+      .map(
+        (r) => `<tr><td>${esc(r.name)}</td><td>${r.has_target ? inr(r.sales_target) : "-"}</td><td>${inr(r.sales_planned)}</td><td>${inr(r.sales_achieved)}</td><td>${r.has_target ? inr(r.sales_shortfall) : "-"}</td><td class="${r.sales_pace || ""}">${p(r.sales_percent)}</td><td>${r.has_target ? inr(r.payment_target) : "-"}</td><td>${inr(r.payment_planned)}</td><td>${inr(r.payment_achieved)}</td><td>${r.has_target ? inr(r.payment_shortfall) : "-"}</td><td class="${r.payment_pace || ""}">${p(r.payment_percent)}</td><td>${r.plan_submitted_on ? dayjs(r.plan_submitted_on).format("DD/MM") : "no"}</td></tr>`,
+      )
+      .join("");
+    const un = data?.unassigned ? `<tr class="un"><td>Unassigned</td><td></td><td></td><td>${inr(data.unassigned.sales_achieved)}</td><td></td><td></td><td></td><td></td><td>${inr(data.unassigned.payment_achieved)}</td><td></td><td></td><td></td></tr>` : "";
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Target vs Actual ${month}</title><style>
+      body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
+      table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:right}th{background:#e5e7eb}
+      td:first-child,th:first-child{text-align:left}.green{background:#d1fae5}.amber{background:#fef3c7}.red{background:#fee2e2}.un td{font-style:italic;color:#555}
+      tfoot td{font-weight:bold;background:#f3f4f6}@media print{body{margin:8mm}}</style></head><body>
+      <h1>Sales Target vs Actual - ${dayjs(`${month}-01`).format("MMMM YYYY")}</h1>
+      <p>Sales = invoiced value before GST, credited to the salesperson of each job. Collection = payments received. Expected by today: ${data?.expected_percent}%. Printed ${dayjs().format("DD/MM/YYYY HH:mm")}.</p>
+      <table><thead><tr><th>Salesperson</th><th>Sales target</th><th>Planned</th><th>Achieved</th><th>Shortfall</th><th>%</th><th>Collection target</th><th>Planned</th><th>Collected</th><th>Shortfall</th><th>%</th><th>Plan submitted</th></tr></thead>
+      <tbody>${rowsHtml}${un}</tbody>
+      <tfoot><tr><td>Total</td><td>${inr(t?.sales_target)}</td><td></td><td>${inr(t?.sales_achieved)}</td><td></td><td></td><td>${inr(t?.payment_target)}</td><td></td><td>${inr(t?.payment_achieved)}</td><td></td><td></td><td></td></tr></tfoot></table>
+      <script>window.onload=function(){window.print()}</script></body></html>`;
+    const w = window.open("", "_blank");
+    if (!w) return toast.error("Please allow pop-ups for this site to print");
+    w.document.write(html);
+    w.document.close();
+  };
+
   const exportCsv = () => {
     const head = ["Salesperson", "Sales target", "Sales planned", "Sales achieved", "Sales shortfall", "Sales %", "Collection target", "Collection planned", "Collected", "Collection shortfall", "Collection %", "Plan submitted"];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -111,6 +160,14 @@ export default function TargetVsActual() {
                 Set targets
               </Link>
             )}
+            {manage && (
+              <button onClick={sendReminders} disabled={!list.length || sending} className="h-9 rounded-lg border border-amber-400 bg-amber-50 px-4 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+                {sending ? "Sending..." : "Send reminders"}
+              </button>
+            )}
+            <button onClick={printReport} disabled={!list.length} className="h-9 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-500 dark:text-dark-100">
+              Print / PDF
+            </button>
             <button onClick={exportCsv} disabled={!list.length} className="h-9 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
               Export Excel (CSV)
             </button>

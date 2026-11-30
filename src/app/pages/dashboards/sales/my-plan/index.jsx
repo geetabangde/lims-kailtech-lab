@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
+import Suggestions from "./Suggestions";
 
 // Sales Target & Planning - Step 2 (2026-11-30): My Monthly Plan, same 6 sections as management's Excel "Monthly Plan".
 // The salesperson edits his own plan; management (perm 500) can open any salesperson's plan read-only.
@@ -171,8 +172,8 @@ export default function MyPlan() {
   const edit = !!data?.can_edit;
   const lists = data?.lists?.status || {};
 
-  const openForm = (section, row) => {
-    const r = row ? { ...EMPTY, ...row } : { ...EMPTY, item_status: lists[section]?.[0] || "", arc_status: section === "new" ? "No ARC" : "" };
+  const openForm = (section, row, prefill) => {
+    const r = row ? { ...EMPTY, ...row } : { ...EMPTY, item_status: lists[section]?.[0] || "", arc_status: section === "new" ? "No ARC" : "", ...(prefill || {}) };
     ["amount", "actual_amount"].forEach((k) => (r[k] = r[k] === null || r[k] === undefined ? "" : String(Number(r[k]) || "")));
     setForm({ section, ...r });
   };
@@ -349,6 +350,30 @@ export default function MyPlan() {
           <div className="py-10 text-center text-gray-500">{loading ? "Loading..." : "No data."}</div>
         ) : (
           <>
+            {(() => {
+              // Step 4: behind-pace banner (same colours as Target vs Actual)
+              const now = dayjs();
+              const start = dayjs(`${month}-01`);
+              const expected = now.isAfter(start.endOf("month")) ? 100 : now.isBefore(start) ? 0 : Math.round((now.date() / start.daysInMonth()) * 1000) / 10;
+              const behind = [
+                ["Sales", data.money.sales.percent],
+                ["Collection", data.money.payment.percent],
+              ].filter(([, p]) => p !== null && p !== undefined && p < expected);
+              const notSubmitted = edit && !data.submitted_on && data.has_target;
+              if (!behind.length && !notSubmitted) return null;
+              const red = behind.some(([, p]) => expected - p > 10);
+              return (
+                <div className={clsx("mb-4 rounded-xl border px-4 py-3 text-sm", red ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-800")}>
+                  {notSubmitted && <div className="font-semibold">Your plan for this month is not submitted yet - add your rows and press &quot;Submit plan&quot;.</div>}
+                  {behind.length > 0 && (
+                    <div>
+                      Behind pace: {behind.map(([k, p]) => `${k} ${p}%`).join(", ")} against {expected}% expected by today.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            <Suggestions month={month} bdId={bdId} canEdit={edit} refreshKey={data.items ? Object.values(data.items).flat().length : 0} onAdd={(section, prefill) => openForm(section, null, prefill)} />
             <div className={box}>
               <div className={secTitle}>1. Money targets (₹)</div>
               <table className="w-full text-sm">
