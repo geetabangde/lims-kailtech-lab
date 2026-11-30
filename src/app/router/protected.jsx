@@ -2805,6 +2805,14 @@ const protectedRoutes = {
                   }),
                 },
                 {
+                  path: "my-plan",
+                  lazy: async () => ({
+                    Component: (
+                      await import("app/pages/dashboards/sales/my-plan")
+                    ).default,
+                  }),
+                },
+                {
                   path: "rejection-log",
                   lazy: async () => ({
                     Component: (

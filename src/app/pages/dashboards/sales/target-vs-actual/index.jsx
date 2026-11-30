@@ -70,14 +70,14 @@ export default function TargetVsActual() {
   const link = "cursor-pointer text-primary-600 hover:underline";
 
   const exportCsv = () => {
-    const head = ["Salesperson", "Sales target", "Sales achieved", "Sales shortfall", "Sales %", "Collection target", "Collected", "Collection shortfall", "Collection %"];
+    const head = ["Salesperson", "Sales target", "Sales planned", "Sales achieved", "Sales shortfall", "Sales %", "Collection target", "Collection planned", "Collected", "Collection shortfall", "Collection %", "Plan submitted"];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = list.map((r) =>
-      [r.name, r.sales_target, r.sales_achieved, r.sales_shortfall, r.sales_percent ?? "", r.payment_target, r.payment_achieved, r.payment_shortfall, r.payment_percent ?? ""]
+      [r.name, r.sales_target, r.sales_planned ?? 0, r.sales_achieved, r.sales_shortfall, r.sales_percent ?? "", r.payment_target, r.payment_planned ?? 0, r.payment_achieved, r.payment_shortfall, r.payment_percent ?? "", r.plan_submitted_on ?? ""]
         .map(esc)
         .join(","),
     );
-    if (data?.unassigned) lines.push([esc("Unassigned"), "", esc(data.unassigned.sales_achieved), "", "", "", esc(data.unassigned.payment_achieved), "", ""].join(","));
+    if (data?.unassigned) lines.push([esc("Unassigned"), "", "", esc(data.unassigned.sales_achieved), "", "", "", "", esc(data.unassigned.payment_achieved), "", "", ""].join(","));
     const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -144,22 +144,29 @@ export default function TargetVsActual() {
                 <th className={clsx(th, "text-left")} rowSpan={2}>
                   Salesperson
                 </th>
-                <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={4}>
+                <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={6}>
                   Sales (invoiced, before GST)
                 </th>
-                <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={4}>
+                <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={6}>
                   Collection (payments)
                 </th>
                 <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={5}>
-                  Activity targets (actuals from Step 2)
+                  Activities (done / target)
+                </th>
+                <th className={clsx(th, "border-l border-gray-300 text-center")} rowSpan={2}>
+                  Plan
                 </th>
               </tr>
               <tr>
                 <th className={clsx(th, "border-l border-gray-300 text-right")}>Target</th>
+                <th className={clsx(th, "text-right")}>Planned</th>
+                <th className={clsx(th, "text-right")}>Planning gap</th>
                 <th className={clsx(th, "text-right")}>Achieved</th>
                 <th className={clsx(th, "text-right")}>Shortfall</th>
                 <th className={clsx(th, "text-right")}>%</th>
                 <th className={clsx(th, "border-l border-gray-300 text-right")}>Target</th>
+                <th className={clsx(th, "text-right")}>Planned</th>
+                <th className={clsx(th, "text-right")}>Planning gap</th>
                 <th className={clsx(th, "text-right")}>Collected</th>
                 <th className={clsx(th, "text-right")}>Shortfall</th>
                 <th className={clsx(th, "text-right")}>%</th>
@@ -173,13 +180,13 @@ export default function TargetVsActual() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={14} className="px-3 py-6 text-center text-gray-500">
+                  <td colSpan={19} className="px-3 py-6 text-center text-gray-500">
                     Loading...
                   </td>
                 </tr>
               ) : list.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="px-3 py-6 text-center text-gray-500">
+                  <td colSpan={19} className="px-3 py-6 text-center text-gray-500">
                     No data for this month.
                   </td>
                 </tr>
@@ -188,6 +195,8 @@ export default function TargetVsActual() {
                   <tr key={r.bd_id} className="border-t border-gray-100 dark:border-dark-600">
                     <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-800 dark:text-dark-100">{r.name}</td>
                     <td className={clsx(num, "border-l border-gray-100 dark:border-dark-600")}>{r.has_target ? inr(r.sales_target) : "-"}</td>
+                    <td className={num}>{inr(r.sales_planned)}</td>
+                    <td className={clsx(num, r.sales_planning_gap > 0 && "text-amber-600")}>{r.sales_planning_gap === null || r.sales_planning_gap === undefined ? "-" : inr(r.sales_planning_gap)}</td>
                     <td className={num}>
                       <span className={link} onClick={() => open(r, "sales")}>
                         {inr(r.sales_achieved)}
@@ -198,6 +207,8 @@ export default function TargetVsActual() {
                       <Pct value={r.sales_percent} pace={r.sales_pace} />
                     </td>
                     <td className={clsx(num, "border-l border-gray-100 dark:border-dark-600")}>{r.has_target ? inr(r.payment_target) : "-"}</td>
+                    <td className={num}>{inr(r.payment_planned)}</td>
+                    <td className={clsx(num, r.payment_planning_gap > 0 && "text-amber-600")}>{r.payment_planning_gap === null || r.payment_planning_gap === undefined ? "-" : inr(r.payment_planning_gap)}</td>
                     <td className={num}>
                       <span className={link} onClick={() => open(r, "payment")}>
                         {inr(r.payment_achieved)}
@@ -207,30 +218,35 @@ export default function TargetVsActual() {
                     <td className={num}>
                       <Pct value={r.payment_percent} pace={r.payment_pace} />
                     </td>
-                    {["old_contacted_target", "new_approached_target", "new_added_target", "arc_identified_target", "arc_signed_target"].map((k, idx) => (
+                    {["old_contacted", "new_approached", "new_added", "arc_identified", "arc_signed"].map((k, idx) => (
                       <td key={k} className={clsx(num, idx === 0 && "border-l border-gray-100 dark:border-dark-600")}>
-                        {r.has_target ? r[k] : "-"}
+                        {r[`${k}_achieved`] ?? 0} / {r.has_target ? r[`${k}_target`] : "-"}
                       </td>
                     ))}
+                    <td className={clsx(num, "border-l border-gray-100 text-center dark:border-dark-600")}>
+                      <Link to={`/dashboards/sales/my-plan?month=${month}&bd_id=${r.bd_id}`} className="text-xs font-semibold text-primary-600 hover:underline">
+                        {r.plan_submitted_on ? `submitted ${dayjs(r.plan_submitted_on).format("DD/MM")}` : "not submitted"}
+                      </Link>
+                    </td>
                   </tr>
                 ))
               )}
               {!loading && data?.unassigned && (
                 <tr className="border-t border-gray-100 italic text-gray-500 dark:border-dark-600">
                   <td className="px-3 py-2">Unassigned (no salesperson on the job / payment)</td>
-                  <td className={num} />
+                  <td className={num} colSpan={3} />
                   <td className={num}>
                     <span className={link} onClick={() => open({ bd_id: 0, name: "Unassigned" }, "sales")}>
                       {inr(data.unassigned.sales_achieved)}
                     </span>
                   </td>
-                  <td className={num} colSpan={3} />
+                  <td className={num} colSpan={5} />
                   <td className={num}>
                     <span className={link} onClick={() => open({ bd_id: 0, name: "Unassigned" }, "payment")}>
                       {inr(data.unassigned.payment_achieved)}
                     </span>
                   </td>
-                  <td colSpan={7} />
+                  <td colSpan={8} />
                 </tr>
               )}
             </tbody>
@@ -239,11 +255,15 @@ export default function TargetVsActual() {
                 <tr>
                   <td className="px-3 py-2">Total</td>
                   <td className={num}>{inr(t?.sales_target)}</td>
+                  <td className={num}>{inr(list.reduce((a, r) => a + (Number(r.sales_planned) || 0), 0))}</td>
+                  <td className={num} />
                   <td className={num}>{inr(t?.sales_achieved)}</td>
                   <td className={num} colSpan={2} />
                   <td className={num}>{inr(t?.payment_target)}</td>
+                  <td className={num}>{inr(list.reduce((a, r) => a + (Number(r.payment_planned) || 0), 0))}</td>
+                  <td className={num} />
                   <td className={num}>{inr(t?.payment_achieved)}</td>
-                  <td colSpan={7} />
+                  <td colSpan={8} />
                 </tr>
               </tfoot>
             )}

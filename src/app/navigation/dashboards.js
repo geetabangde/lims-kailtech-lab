@@ -113,6 +113,7 @@ const DASHBOARD_PERMISSION_RULES = {
   "/dashboards/sales": [164, 91, 385, 140, 141, 165, 500, 501],
   "/dashboards/sales/sales-targets": [500],
   "/dashboards/sales/target-vs-actual": [500, 501],
+  "/dashboards/sales/my-plan": [500, 501],
   "/dashboards/sales/website-enquiry": [385],
   "/dashboards/sales/enquiry": [91],
   "/dashboards/sales/rejection-log": [346],
@@ -1119,6 +1120,13 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             path: path(ROOT_DASHBOARDS, "/sales/target-vs-actual"),
             title: "Target vs Actual",
             transKey: "Target vs Actual",
+          },
+          {
+            id: "dashboards.my-plan",
+            type: NAV_TYPE_ITEM,
+            path: path(ROOT_DASHBOARDS, "/sales/my-plan"),
+            title: "My Monthly Plan",
+            transKey: "My Monthly Plan",
           },
           {
             id: "dashboards.rejection-log",
