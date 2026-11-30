@@ -79,7 +79,21 @@ const SECTIONS = [
       ["remarks", "Remarks"],
     ],
   },
+  {
+    key: "billing",
+    title: "7. Last month billing - customers billed last month; plan what to bill them this month",
+    amountLabel: "Planned this month (₹)",
+    cols: [
+      ["customer_name", "Customer"],
+      ["ref_amount", "Last month billing (₹)", "billing"],
+      ["amount", "Planned this month (₹)", "planned"],
+      ["item_status", "Status"],
+      ["actual", "Billed this month (₹)", "actual"],
+      ["remarks", "Remarks"],
+    ],
+  },
 ];
+const MONEYISH = ["money", "actual", "billing", "planned"];
 
 const EMPTY = {
   id: 0, customer_id: null, customer_name: "", amount: "", plan_date: "", product_service: "", invoice_no: "",
@@ -231,7 +245,119 @@ export default function MyPlan() {
     }
   };
 
+  // save one row with a change (keeps every other field of the row as it is)
+  const saveRow = async (r, changes, quiet) => {
+    const res = await axios.post("/sales-target/my-plan/item", { ...r, ...changes, id: r.id, month });
+    if (!res.data?.status) throw new Error(res.data?.message || "Could not save");
+    if (!quiet) toast.success("Saved");
+  };
+  const [busy, setBusy] = useState(false);
+  const fillAll = async () => {
+    const rows = (data?.items?.billing || []).filter((r) => !(Number(r.amount) > 0) && Number(r.ref_amount) > 0);
+    if (!rows.length) return toast.info("Every row already has a planned value");
+    if (!window.confirm(`Copy last month's billing into "Planned this month" for ${rows.length} row(s)?`)) return;
+    setBusy(true);
+    let ok = 0;
+    for (const r of rows) {
+      try {
+        await saveRow(r, { amount: r.ref_amount }, true);
+        ok++;
+      } catch {
+        /* keep going */
+      }
+    }
+    setBusy(false);
+    toast.success(`Planned value filled for ${ok} row(s)`);
+    load();
+  };
+  const refreshFetched = async () => {
+    try {
+      setBusy(true);
+      const res = await axios.post("/sales-target/my-plan/prefill", { month });
+      if (res.data?.status) {
+        toast.success(res.data.message);
+        load();
+      } else toast.error(res.data?.message || "Could not fetch rows");
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not fetch rows");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const cell = (r, [k, , type]) => {
+    if (type === "billing") {
+      const dt = r.details || {};
+      return (
+        <span className="group relative cursor-help border-b border-dotted border-gray-400">
+          {inr(r[k])}
+          <span className="pointer-events-none absolute right-0 top-5 z-30 hidden w-60 rounded-lg border border-gray-200 bg-white p-2 text-left text-xs font-normal text-gray-700 shadow-lg group-hover:block dark:border-dark-500 dark:bg-dark-700 dark:text-dark-100">
+            <span className="mb-1 block font-semibold">{dt.month ? dayjs(`${dt.month}-01`).format("MMMM YYYY") : "Last month"} (before GST)</span>
+            <span className="flex justify-between">
+              <span>Calibration</span>
+              <span>{inr(dt.calibration)}</span>
+            </span>
+            <span className="flex justify-between">
+              <span>Testing</span>
+              <span>{inr(dt.testing)}</span>
+            </span>
+            <span className="flex justify-between">
+              <span>Environment testing</span>
+              <span>{inr(dt.environment)}</span>
+            </span>
+          </span>
+        </span>
+      );
+    }
+    if (type === "planned") {
+      if (!edit) return inr(r[k]);
+      return (
+        <span className="inline-flex items-center gap-1">
+          <input
+            type="number"
+            min="0"
+            defaultValue={Number(r[k]) || ""}
+            placeholder="0"
+            key={`${r.id}-${r[k]}`}
+            className="h-8 w-28 rounded border border-gray-300 bg-white px-2 text-right text-sm dark:border-dark-500 dark:bg-dark-800"
+            onBlur={async (e) => {
+              const v = Number(e.target.value) || 0;
+              if (v === (Number(r[k]) || 0)) return;
+              try {
+                await saveRow(r, { amount: v });
+                load();
+              } catch (err) {
+                toast.error(err.message);
+              }
+            }}
+          />
+          {Number(r.ref_amount) > 0 && Number(r[k]) !== Number(r.ref_amount) && (
+            <button
+              title="Use last month's billing as this month's plan"
+              className="rounded bg-gray-100 px-1.5 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600"
+              onClick={async () => {
+                try {
+                  await saveRow(r, { amount: r.ref_amount });
+                  load();
+                } catch (err) {
+                  toast.error(err.message);
+                }
+              }}
+            >
+              Use same
+            </button>
+          )}
+        </span>
+      );
+    }
+    if (k === "customer_name") {
+      return (
+        <span>
+          {r[k]}
+          {r.source === "auto" && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700" title="Fetched automatically - edit or remove as needed">auto</span>}
+        </span>
+      );
+    }
     if (type === "money") return inr(r[k]);
     if (type === "date") return d(r[k]);
     if (type === "actual") {
@@ -274,7 +400,7 @@ export default function MyPlan() {
       rows.forEach((r) =>
         aoa.push(
           s.cols.map(([k, , type]) => {
-            if (type === "money") return Number(r[k]) || 0;
+            if (type === "money" || type === "planned" || type === "billing") return Number(r[k]) || 0;
             if (type === "actual") return r.actual === undefined || r.actual === null ? "" : Number(r.actual);
             if (type === "date") return d(r[k]);
             return r[k] ?? "";
@@ -283,6 +409,10 @@ export default function MyPlan() {
       );
       const total = ["Total", rows.reduce((t, r) => t + (Number(r.amount) || 0), 0)];
       if (s.key === "sales" || s.key === "payment") total.push("", "", "", rows.reduce((t, r) => t + (Number(r.actual) || 0), 0));
+      if (s.key === "billing") {
+        total[1] = rows.reduce((t, r) => t + (Number(r.ref_amount) || 0), 0);
+        total.push(rows.reduce((t, r) => t + (Number(r.amount) || 0), 0), "", rows.reduce((t, r) => t + (Number(r.actual) || 0), 0));
+      }
       aoa.push(total);
       aoa.push([]);
     });
@@ -332,6 +462,11 @@ export default function MyPlan() {
               Month
               <input type="month" className={clsx(inputCls, "mt-1 block")} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
             </label>
+            {edit && (
+              <button onClick={refreshFetched} disabled={busy} title="Add newly due calibrations, ledger outstanding and last month's billing customers (rows you removed are not brought back)" className="h-9 rounded-lg border border-sky-400 bg-sky-50 px-4 text-sm font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50">
+                Refresh fetched rows
+              </button>
+            )}
             {edit && (
               <button onClick={submit} className="h-9 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
                 {data?.submitted_on ? "Submit again" : "Submit plan"}
@@ -438,21 +573,34 @@ export default function MyPlan() {
               const rows = data.items[s.key] || [];
               const totalAmt = rows.reduce((t, r) => t + (Number(r.amount) || 0), 0);
               const totalAct = rows.reduce((t, r) => t + (Number(r.actual) || 0), 0);
+              const totalRef = rows.reduce((t, r) => t + (Number(r.ref_amount) || 0), 0);
+              const totalFor = (type) => (type === "money" || type === "planned" ? inr(totalAmt) : type === "actual" ? inr(totalAct) : type === "billing" ? inr(totalRef) : "");
               return (
                 <div key={s.key} className={box}>
                   <div className={clsx(secTitle, "flex items-center justify-between")}>
-                    <span>{s.title}</span>
+                    <span>
+                      {s.title}
+                      {s.key === "payment" && <span className="ml-2 text-[11px] font-normal text-gray-500">(outstanding fetched from Complete Ledger)</span>}
+                      {s.key === "repeat" && <span className="ml-2 text-[11px] font-normal text-gray-500">(fetched from Lead Management due dates)</span>}
+                    </span>
                     {edit && (
-                      <button onClick={() => openForm(s.key)} className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700">
-                        + Add row
-                      </button>
+                      <span className="flex gap-2">
+                        {s.key === "billing" && rows.length > 0 && (
+                          <button onClick={fillAll} disabled={busy} className="rounded-lg border border-primary-600 px-3 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-50">
+                            Fill all with last month values
+                          </button>
+                        )}
+                        <button onClick={() => openForm(s.key)} className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700">
+                          + Add row
+                        </button>
+                      </span>
                     )}
                   </div>
                   <table className="w-full text-sm">
                     <thead className={head}>
                       <tr>
                         {s.cols.map((c) => (
-                          <th key={c[0]} className={clsx(th, (c[2] === "money" || c[2] === "actual") && "text-right")}>
+                          <th key={c[0]} className={clsx(th, MONEYISH.includes(c[2]) && "text-right")}>
                             {c[1]}
                           </th>
                         ))}
@@ -470,7 +618,7 @@ export default function MyPlan() {
                         rows.map((r) => (
                           <tr key={r.id} className="border-t border-gray-100 dark:border-dark-600">
                             {s.cols.map((c) => (
-                              <td key={c[0]} className={clsx(td, (c[2] === "money" || c[2] === "actual") && "whitespace-nowrap text-right")}>
+                              <td key={c[0]} className={clsx(td, MONEYISH.includes(c[2]) && "whitespace-nowrap text-right")}>
                                 {cell(r, c)}
                               </td>
                             ))}
@@ -491,8 +639,8 @@ export default function MyPlan() {
                     <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-semibold dark:border-dark-500 dark:bg-dark-700">
                       <tr>
                         {s.cols.map((c, i) => (
-                          <td key={c[0]} className={clsx(td, (c[2] === "money" || c[2] === "actual") && "text-right")}>
-                            {i === 0 ? "Total" : c[2] === "money" ? inr(totalAmt) : c[2] === "actual" ? inr(totalAct) : ""}
+                          <td key={c[0]} className={clsx(td, MONEYISH.includes(c[2]) && "text-right")}>
+                            {i === 0 ? "Total" : totalFor(c[2])}
                           </td>
                         ))}
                         {edit && <td />}
@@ -525,7 +673,7 @@ export default function MyPlan() {
                   {SECTIONS.find((s) => s.key === form.section)?.amountLabel}
                   <input type="number" min="0" className={inputCls} value={form.amount} onChange={(e) => setF("amount", e.target.value)} />
                 </label>
-                {form.section !== "repeat" && (
+                {form.section !== "repeat" && form.section !== "billing" && (
                   <label className="text-xs font-semibold text-gray-600">
                     {form.section === "sales" ? "Expected Date" : form.section === "payment" ? "Promised Date" : "Date Approached"}
                     <input type="date" className={inputCls} value={form.plan_date || ""} onChange={(e) => setF("plan_date", e.target.value)} />
@@ -591,11 +739,11 @@ export default function MyPlan() {
                     </select>
                   </label>
                 )}
-                {(form.section === "sales" || form.section === "payment") && (
+                {(form.section === "sales" || form.section === "payment" || form.section === "billing") && (
                   <div className="rounded-lg border border-gray-200 p-3 text-xs text-gray-600 sm:col-span-2 dark:border-dark-500">
                     <label className="flex items-center gap-2 font-semibold">
                       <input type="checkbox" checked={Number(form.actual_manual) === 1} onChange={(e) => setF("actual_manual", e.target.checked ? 1 : 0)} />
-                      Enter the actual {form.section === "sales" ? "sales" : "amount received"} by hand (remark required; shown to management as &quot;manual&quot;)
+                      Enter the actual {form.section === "payment" ? "amount received" : "sales"} by hand (remark required; shown to management as &quot;manual&quot;)
                     </label>
                     {Number(form.actual_manual) === 1 ? (
                       <input type="number" min="0" className={clsx(inputCls, "mt-2")} value={form.actual_amount} onChange={(e) => setF("actual_amount", e.target.value)} />
