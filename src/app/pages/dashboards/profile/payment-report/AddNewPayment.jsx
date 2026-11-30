@@ -383,6 +383,10 @@ export default function AddNewPayment() {
       toast.error("Total payment received must be greater than 0 ❌");
       return;
     }
+    if (!form.bd) {
+      toast.error("Please select the BD (salesperson) for this payment ❌");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -425,9 +429,8 @@ export default function AddNewPayment() {
         toast.success("Payment recorded successfully! ✅");
         navigate("/dashboards/profile/payment-report");
       } else {
-        // Fallback simulator for developer staging environments
-        toast.success("Payment recorded successfully! [Simulation] ✅");
-        navigate("/dashboards/profile/payment-report");
+        // 2026-11-30: show the server's reason instead of a fake "Simulation" success (payment was NOT saved)
+        toast.error(res.data?.message || "Payment could not be saved ❌");
       }
     } catch (err) {
       console.error("Submission failed:", err);

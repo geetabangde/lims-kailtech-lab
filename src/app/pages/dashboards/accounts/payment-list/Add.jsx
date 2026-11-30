@@ -277,6 +277,10 @@ export default function AddPayment() {
       toast.error("Please enter a payment date");
       return;
     }
+    if (!form.bd) {
+      toast.error("Please select the BD (salesperson) for this payment");
+      return;
+    }
 
     setSubmitting(true);
     try {

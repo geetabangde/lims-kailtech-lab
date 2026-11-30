@@ -2789,6 +2789,22 @@ const protectedRoutes = {
                   }),
                 },
                 {
+                  path: "sales-targets",
+                  lazy: async () => ({
+                    Component: (
+                      await import("app/pages/dashboards/sales/sales-targets")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "target-vs-actual",
+                  lazy: async () => ({
+                    Component: (
+                      await import("app/pages/dashboards/sales/target-vs-actual")
+                    ).default,
+                  }),
+                },
+                {
                   path: "rejection-log",
                   lazy: async () => ({
                     Component: (
