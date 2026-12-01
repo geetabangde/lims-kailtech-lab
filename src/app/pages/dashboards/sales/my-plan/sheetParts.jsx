@@ -1,0 +1,774 @@
+// 2026-12-01: My Monthly Plan in management's "Executive Monthly Plan" layout (Sushil sir, Dec 2026 sheet).
+// Top cards (sales / payment / summary of sections), sections B-F as collapsible cards with search / filter / sort,
+// about 10 rows then scroll, per-customer +/- breakdown (Plan / Last year or Last month / YTD by vertical), Daily Log.
+import { Fragment, useEffect, useMemo, useState } from "react";
+import clsx from "clsx";
+import dayjs from "dayjs";
+import { VERT, inr, inrBlank, vsum, zeroV, addV, plannedOf, pctOf, TONE, SHEET_SECTIONS, sheetTitles } from "./sheetUtils";
+
+const th = "px-2 py-1.5 text-left";
+const td = "px-2 py-1";
+const num = "whitespace-nowrap text-right tabular-nums";
+
+function PlusBtn({ open, onClick, title, size = "h-5 w-5" }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={open ? "Close" : "Open"}
+      onClick={onClick}
+      className={clsx(
+        "inline-flex shrink-0 items-center justify-center rounded border text-sm font-bold leading-none",
+        size,
+        open ? "border-primary-600 bg-primary-600 text-white" : "border-primary-400 bg-white text-primary-700 hover:bg-primary-50 dark:bg-dark-800 dark:text-primary-300",
+      )}
+    >
+      {open ? "−" : "+"}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- top cards
+export function TopCards({ data, month, onJump }) {
+  const s = data.sheet || {};
+  const ms = data.money.sales;
+  const mp = data.money.payment;
+  const sv = s.sales_v || { target: zeroV(), planned: zeroV(), achieved: zeroV() };
+  const hasT = data.has_target;
+  const unsplit = Math.round((Number(ms.planned) || 0) - vsum(sv.planned));
+  const vt = (k) => Number(sv.target?.[k]) || 0;
+  const rowsA1 = [
+    ["Target", hasT ? inr(ms.target) : "no target", VERT.map(([k]) => (vt(k) ? inr(vt(k)) : "")), "Vertical targets optional"],
+    ["Planned", inr(ms.planned), VERT.map(([k]) => inr(sv.planned?.[k])), `Total of B + C + D + E${unsplit > 0 ? ` (${inr(unsplit)} not split by type)` : ""}`],
+    ["Achieved", inr(ms.achieved), VERT.map(([k]) => inr(sv.achieved?.[k])), "From LIMS invoices (before GST)"],
+    ["Achieved %", pctOf(ms.achieved, ms.target), VERT.map(([k]) => pctOf(sv.achieved?.[k], ms.achieved)), "Verticals: share of achieved"],
+    ["Gap: target - planned", hasT ? inr(ms.target - ms.planned) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.planned?.[k]) || 0)) : "")), ""],
+    ["Gap: target - achieved", hasT ? inr(ms.target - ms.achieved) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.achieved?.[k]) || 0)) : "")), ""],
+    ["Unplanned billing", inr(s.unplanned), ["", "", ""], "Achieved minus customers in B to E"],
+  ];
+  const T = sheetTitles(month);
+  const sec = s.sections || {};
+  const sumRows = ["B", "C", "D", "E", ...(sec.O?.rows ? ["O"] : [])].map((x) => {
+    const v = sec[x] || { planned: 0, achieved: 0, rows: 0 };
+    return [x, x === "O" ? "Other planned sales" : T[x].replace(/ \(done.*\)$/, ""), v];
+  });
+  return (
+    <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-5">
+      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm xl:col-span-3 dark:border-dark-500 dark:bg-dark-800">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className={TONE.head}>
+              <th className={clsx(th, "text-sm")}>Sales - target vs planning</th>
+              <th className={clsx(th, "text-right")}>Total</th>
+              {VERT.map(([k, l]) => (
+                <th key={k} className={clsx(th, "text-right")}>
+                  {l}
+                </th>
+              ))}
+              <th className={th}>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rowsA1.map(([label, total, vs, note]) => (
+              <tr key={label} className="border-t border-gray-100 dark:border-dark-600">
+                <td className={clsx(td, TONE.sub, "font-semibold")}>{label}</td>
+                <td className={clsx(td, num, "font-semibold")}>{total}</td>
+                {vs.map((v, i) => (
+                  <td key={i} className={clsx(td, num)}>
+                    {v}
+                  </td>
+                ))}
+                <td className={clsx(td, "text-[11px] text-gray-500")}>{note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="space-y-4 xl:col-span-2">
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className={TONE.head}>
+                <th className={th}>Payment collection - target vs planning</th>
+                <th className={clsx(th, "text-right")}>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["Target", hasT ? inr(mp.target) : "no target"],
+                ["Planned", inr(mp.planned)],
+                ["Achieved", inr(mp.achieved)],
+                ["Achieved %", pctOf(mp.achieved, mp.target)],
+                ["Gap: target - planned", hasT ? inr(mp.target - mp.planned) : ""],
+              ].map(([l, v]) => (
+                <tr key={l} className="border-t border-gray-100 dark:border-dark-600">
+                  <td className={clsx(td, TONE.sub, "font-semibold")}>{l}</td>
+                  <td className={clsx(td, num, "font-semibold")}>{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className={TONE.head}>
+                <th className={th}>Summary of sections</th>
+                <th className={clsx(th, "text-right")}>Planned Total</th>
+                <th className={clsx(th, "text-right")}>Achieved</th>
+                <th className={clsx(th, "text-right")}>Achieved %</th>
+                <th className={clsx(th, "text-right")}>Gap</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sumRows.map(([x, label, v]) => (
+                <tr key={x} className="cursor-pointer border-t border-gray-100 hover:bg-primary-50 dark:border-dark-600 dark:hover:bg-dark-700" onClick={() => onJump(x)} title="Open this section">
+                  <td className={clsx(td, TONE.sub, "font-semibold text-primary-700 dark:text-primary-300")}>{label}</td>
+                  <td className={clsx(td, num)}>{inr(v.planned)}</td>
+                  <td className={clsx(td, num)}>{inr(v.achieved)}</td>
+                  <td className={clsx(td, num)}>{pctOf(v.achieved, v.planned)}</td>
+                  <td className={clsx(td, num)}>{inr((Number(v.planned) || 0) - (Number(v.achieved) || 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- section shell
+export function SectionCard({ id, title, note, count, open, onToggle, totals, actions, children }) {
+  return (
+    <div id={id} className="mb-4 scroll-mt-20 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
+      <div className={clsx(TONE.head, "flex flex-wrap items-center gap-2 px-3 py-2")}>
+        <PlusBtn open={open} onClick={onToggle} size="h-6 w-6" title={open ? "Close this section" : "Open this section (customer rows)"} />
+        <button type="button" onClick={onToggle} className="text-left text-sm font-semibold">
+          {title}
+        </button>
+        <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">
+          {count} customer{count === 1 ? "" : "s"}
+        </span>
+        {note && <span className="text-[11px] text-white/70">{note}</span>}
+        <span className="ml-auto flex flex-wrap gap-2">{actions}</span>
+      </div>
+      {totals}
+      {open && children}
+    </div>
+  );
+}
+
+function Toolbar({ q, setQ, filter, setFilter, filters, sort, setSort, sorts, shown, total }) {
+  const inp = "h-8 rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-dark-500 dark:bg-dark-800";
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-500 dark:bg-dark-700">
+      <input className={clsx(inp, "w-56")} placeholder="Search customer..." value={q} onChange={(e) => setQ(e.target.value)} />
+      <label className="text-xs text-gray-600 dark:text-dark-200">
+        Filter{" "}
+        <select className={inp} value={filter} onChange={(e) => setFilter(e.target.value)}>
+          {filters.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-xs text-gray-600 dark:text-dark-200">
+        Sort{" "}
+        <select className={inp} value={sort} onChange={(e) => setSort(e.target.value)}>
+          {sorts.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className="ml-auto text-[11px] text-gray-500">
+        Showing {shown} of {total}
+      </span>
+    </div>
+  );
+}
+
+function NumInput({ value, onCommit, disabled, className }) {
+  const [v, setV] = useState(Number(value) ? String(Number(value)) : "");
+  useEffect(() => setV(Number(value) ? String(Number(value)) : ""), [value]);
+  return (
+    <input
+      type="number"
+      min="0"
+      placeholder="0"
+      disabled={disabled}
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => (Number(v) || 0) !== (Number(value) || 0) && onCommit(Number(v) || 0)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      className={clsx("h-7 w-24 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800", className)}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- B / C / D / E / Other
+export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onEditRow, onRemove, onAdd, onFill, busy, lists }) {
+  const cfg = SHEET_SECTIONS[letter];
+  const blueKey = cfg.blueKey;
+  const showYtd = letter !== "E";
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState(letter === "B" || letter === "C" ? "due" : blueKey ? "blue" : "name");
+  const blueOf = (r) => (blueKey ? vsum(r.hist?.[blueKey]) : 0);
+  const ytdOf = (r) => vsum(r.hist?.ytd);
+  const list = useMemo(() => {
+    let l = rows;
+    if (q.trim()) l = l.filter((r) => String(r.customer_name || "").toLowerCase().includes(q.trim().toLowerCase()));
+    if (filter === "planned") l = l.filter((r) => Number(r.amount) > 0);
+    if (filter === "notplanned") l = l.filter((r) => !(Number(r.amount) > 0));
+    if (filter === "actual") l = l.filter((r) => Number(r.actual) > 0);
+    if (filter.startsWith("st:")) l = l.filter((r) => r.item_status === filter.slice(3));
+    const by = {
+      name: (a, b) => String(a.customer_name).localeCompare(String(b.customer_name)),
+      plan: (a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0),
+      blue: (a, b) => blueOf(b) - blueOf(a),
+      ytd: (a, b) => ytdOf(b) - ytdOf(a),
+      actual: (a, b) => (Number(b.actual) || 0) - (Number(a.actual) || 0),
+      due: (a, b) => String(a.next_due_date || "9").localeCompare(String(b.next_due_date || "9")),
+    }[sort];
+    return by ? [...l].sort(by) : l;
+  }, [rows, q, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // section total (as the sheet: Last year / Planned / YTD by vertical, Actual this month)
+  const tot = useMemo(() => {
+    let blue = zeroV();
+    let ytd = zeroV();
+    let plan = zeroV();
+    let planTotal = 0;
+    let actual = 0;
+    rows.forEach((r) => {
+      if (blueKey) blue = addV(blue, r.hist?.[blueKey]);
+      ytd = addV(ytd, r.hist?.ytd);
+      const p = plannedOf(r);
+      if (p) plan = addV(plan, p);
+      planTotal += Number(r.amount) || 0;
+      actual += Number(r.actual) || 0;
+    });
+    return { blue, ytd, plan, planTotal, actual };
+  }, [rows, blueKey]);
+
+  const totLines = [
+    ...(blueKey ? [[cfg.blueLabel, tot.blue, vsum(tot.blue), TONE.blue]] : []),
+    ["Planned", tot.plan, tot.planTotal, TONE.yellow],
+    ...(showYtd ? [["YTD", tot.ytd, vsum(tot.ytd), TONE.green]] : []),
+  ];
+  const totals = (
+    <div className="overflow-x-auto border-b border-gray-200 dark:border-dark-500">
+      <table className="w-full text-xs">
+        <thead className="bg-gray-100 text-[11px] uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
+          <tr>
+            <th className={th}>Section total</th>
+            {VERT.map(([k, l]) => (
+              <th key={k} className={clsx(th, "text-right")}>
+                {l}
+              </th>
+            ))}
+            <th className={clsx(th, "text-right")}>Total</th>
+            <th className={clsx(th, "text-right")}>Actual this month (LIMS)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {totLines.map(([l, v, t, tone], i) => (
+            <tr key={l} className="border-t border-gray-100 dark:border-dark-600">
+              <td className={clsx(td, "font-semibold")}>{l}</td>
+              {VERT.map(([k]) => (
+                <td key={k} className={clsx(td, num, tone)}>
+                  {inr(v[k])}
+                </td>
+              ))}
+              <td className={clsx(td, num, tone, "font-semibold")}>{inr(t)}</td>
+              <td className={clsx(td, num, TONE.blue, "font-semibold")}>{l === "Planned" || (i === 0 && !blueKey) ? inr(tot.actual) : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const statusList = lists?.[cfg.section] || [];
+  const filters = [
+    ["all", "All"],
+    ["planned", "Planned"],
+    ["notplanned", "Not planned yet"],
+    ["actual", "Billed this month"],
+    ...statusList.map((s) => [`st:${s}`, `Status: ${s}`]),
+  ];
+  const sorts = [
+    ...(letter === "B" || letter === "C" ? [["due", "Due date"]] : []),
+    ["name", "Customer A-Z"],
+    ["plan", "Plan (high first)"],
+    ...(blueKey ? [["blue", `${cfg.blueLabel} (high first)`]] : []),
+    ...(showYtd ? [["ytd", "YTD (high first)"]] : []),
+    ["actual", "Actual (high first)"],
+  ];
+  const ncols = 6 + (letter === "B" || letter === "C" ? 1 : 0) + (blueKey ? 1 : 0) + (showYtd ? 1 : 0) + (letter === "E" ? 1 : 0) + (edit ? 1 : 0);
+
+  return (
+    <SectionCard
+      id={`sheet-sec-${letter}`}
+      title={title}
+      count={rows.length}
+      open={open}
+      onToggle={onToggle}
+      note={letter === "B" || letter === "C" ? "from Lead Management due dates" : letter === "D" ? "customers billed last month" : ""}
+      totals={totals}
+      actions={
+        edit && (
+          <>
+            {onFill && rows.length > 0 && (
+              <button onClick={onFill} disabled={busy} className="rounded-lg border border-white/60 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/10 disabled:opacity-50">
+                {blueKey ? `Fill empty plans with ${cfg.blueLabel.toLowerCase()} values` : "Fill"}
+              </button>
+            )}
+            <button onClick={onAdd} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
+              + Add row
+            </button>
+          </>
+        )
+      }
+    >
+      <Toolbar q={q} setQ={setQ} filter={filter} setFilter={setFilter} filters={filters} sort={sort} setSort={setSort} sorts={sorts} shown={list.length} total={rows.length} />
+      <div className="max-h-[470px] overflow-auto">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-gray-200 text-[11px] uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">
+            <tr>
+              <th className={clsx(th, "w-8")} />
+              <th className={th}>Customer</th>
+              {(letter === "B" || letter === "C") && <th className={th}>Due date</th>}
+              {letter === "E" && <th className={th}>ARC status</th>}
+              <th className={th}>Status</th>
+              <th className={clsx(th, "text-right")}>Plan</th>
+              {blueKey && <th className={clsx(th, "text-right")}>{cfg.blueLabel}</th>}
+              {showYtd && <th className={clsx(th, "text-right")}>YTD</th>}
+              <th className={clsx(th, "text-right")}>Actual this month</th>
+              <th className={th}>Remarks</th>
+              {edit && <th className={th} />}
+            </tr>
+          </thead>
+          <tbody>
+            {list.length === 0 ? (
+              <tr>
+                <td colSpan={ncols} className="px-3 py-4 text-center text-gray-400">
+                  {rows.length ? "No customer matches the search / filter." : "No rows yet."}
+                </td>
+              </tr>
+            ) : (
+              list.map((r) => {
+                const isOpen = openRow === r.id;
+                const p = plannedOf(r);
+                return (
+                  <Fragment key={r.id}>
+                    <tr className={clsx("border-t border-gray-100 dark:border-dark-600", isOpen && "bg-primary-50/60 dark:bg-dark-700")}>
+                      <td className={td}>
+                        <PlusBtn open={isOpen} onClick={() => setOpenRow(isOpen ? null : r.id)} title="Plan / history by Testing, Calibration, Environment" />
+                      </td>
+                      <td className={clsx(td, "font-medium")}>
+                        {r.customer_name}
+                        {r.source === "auto" && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">auto</span>}
+                        {r.contact_person ? <div className="text-[10px] text-gray-400">{r.contact_person}</div> : null}
+                      </td>
+                      {(letter === "B" || letter === "C") && <td className={clsx(td, "whitespace-nowrap")}>{r.next_due_date ? dayjs(r.next_due_date).format("DD/MM/YYYY") : ""}</td>}
+                      {letter === "E" && <td className={td}>{r.arc_status || ""}</td>}
+                      <td className={td}>{r.item_status}</td>
+                      <td className={clsx(td, num, TONE.yellow, "font-semibold")}>
+                        {inrBlank(r.amount)}
+                        {Number(r.amount) > 0 && !p && <span className="ml-1 rounded bg-white px-1 text-[9px] font-normal text-gray-500">total only</span>}
+                      </td>
+                      {blueKey && <td className={clsx(td, num, TONE.blue)}>{inrBlank(blueOf(r))}</td>}
+                      {showYtd && <td className={clsx(td, num, TONE.green)}>{inrBlank(ytdOf(r))}</td>}
+                      <td className={clsx(td, num, TONE.blue)}>
+                        {inrBlank(r.actual)}
+                        {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
+                      </td>
+                      <td className={clsx(td, "max-w-[220px] truncate text-gray-600")} title={r.remarks || ""}>
+                        {r.remarks}
+                      </td>
+                      {edit && (
+                        <td className={clsx(td, "whitespace-nowrap text-right")}>
+                          <button onClick={() => onEditRow(r)} className="mr-2 font-semibold text-primary-600 hover:underline">
+                            Edit
+                          </button>
+                          <button onClick={() => onRemove(r)} className="font-semibold text-red-600 hover:underline">
+                            Remove
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                    {isOpen && (
+                      <tr className="bg-primary-50/40 dark:bg-dark-700/60">
+                        <td />
+                        <td colSpan={ncols - 1} className="px-2 py-2">
+                          <Breakdown r={r} letter={letter} edit={edit} onSave={(split) => onSaveSplit(r, split)} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </SectionCard>
+  );
+}
+
+// per customer: Plan (typed, yellow) / Last year or Last month (blue) / YTD (green) / Actual this month (blue), by vertical
+function Breakdown({ r, letter, edit, onSave }) {
+  const cfg = SHEET_SECTIONS[letter];
+  const p = plannedOf(r) || {};
+  const init = () => Object.fromEntries(VERT.map(([k]) => [k, Number(p[k]) > 0 ? String(Number(p[k])) : ""]));
+  const [draft, setDraft] = useState(init);
+  const pKey = JSON.stringify(p);
+  useEffect(() => setDraft(init()), [pKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toNums = (o) => Object.fromEntries(VERT.map(([k]) => [k, Number(o[k]) || 0]));
+  const commit = (nd) => {
+    const now = toNums(nd || draft);
+    const before = toNums(p);
+    if (VERT.every(([k]) => now[k] === before[k])) return;
+    onSave(now);
+  };
+  const blue = cfg.blueKey ? r.hist?.[cfg.blueKey] || zeroV() : null;
+  const ytd = r.hist?.ytd || zeroV();
+  const act = r.hist?.actual || zeroV();
+  const lines = [
+    ...(blue ? [[cfg.blueLabel, blue, TONE.blue]] : []),
+    ...(letter !== "E" ? [["YTD (1 Apr to date)", ytd, TONE.green]] : []),
+    ["Actual this month", act, TONE.blue],
+  ];
+  const draftTotal = VERT.reduce((t, [k]) => t + (Number(draft[k]) || 0), 0);
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-xs">
+        <thead>
+          <tr className="text-[11px] uppercase text-gray-500">
+            <th className={clsx(th, "w-40")} />
+            {VERT.map(([k, l]) => (
+              <th key={k} className={clsx(th, "w-32 text-right")}>
+                {l}
+              </th>
+            ))}
+            <th className={clsx(th, "w-28 text-right")}>Total</th>
+            <th className={th} />
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td className={clsx(td, "font-semibold")}>Plan (type here)</td>
+            {VERT.map(([k, l]) => (
+              <td key={k} className={clsx(td, num, TONE.yellow)}>
+                {edit ? (
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    aria-label={`Plan ${l}`}
+                    value={draft[k]}
+                    onChange={(e) => setDraft((d0) => ({ ...d0, [k]: e.target.value }))}
+                    onBlur={() => commit()}
+                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    className="h-7 w-28 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800"
+                  />
+                ) : (
+                  inr(p[k])
+                )}
+              </td>
+            ))}
+            <td className={clsx(td, num, TONE.yellow, "font-semibold")}>{inr(edit ? draftTotal : r.amount)}</td>
+            <td className={td}>
+              {edit && blue && vsum(blue) > 0 && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    const nd = Object.fromEntries(VERT.map(([k]) => [k, Number(blue[k]) ? String(Number(blue[k])) : ""]));
+                    setDraft(nd);
+                    commit(nd);
+                  }}
+                  className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600"
+                >
+                  Use {cfg.blueLabel.toLowerCase()}
+                </button>
+              )}
+            </td>
+          </tr>
+          {lines.map(([l, v, tone]) => (
+            <tr key={l}>
+              <td className={clsx(td, "font-semibold text-gray-600 dark:text-dark-200")}>{l}</td>
+              {VERT.map(([k]) => (
+                <td key={k} className={clsx(td, num, tone)}>
+                  {inr(v[k])}
+                </td>
+              ))}
+              <td className={clsx(td, num, tone, "font-semibold")}>{inr(vsum(v))}</td>
+              <td />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {edit && !plannedOf(r) && Number(r.amount) > 0 && <div className="mt-1 text-[10px] text-amber-700">Entering the plan by type replaces the single total {inr(r.amount)}.</div>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- F: payment
+export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onEditRow, onRemove, onAdd, onFill, busy }) {
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("out");
+  const out = (r) => Number(r.ref_amount) || 0;
+  const list = useMemo(() => {
+    let l = rows;
+    if (q.trim()) l = l.filter((r) => String(r.customer_name || "").toLowerCase().includes(q.trim().toLowerCase()));
+    const age = (r) => (r.age_days === null || r.age_days === undefined ? -1 : Number(r.age_days));
+    const f = {
+      a30: (r) => age(r) >= 0 && age(r) <= 30,
+      a90: (r) => age(r) > 30 && age(r) <= 90,
+      a180: (r) => age(r) > 90 && age(r) <= 180,
+      aold: (r) => age(r) > 180,
+      planned: (r) => Number(r.amount) > 0,
+      notplanned: (r) => !(Number(r.amount) > 0),
+      received: (r) => Number(r.actual) > 0,
+    }[filter];
+    if (f) l = l.filter(f);
+    const by = {
+      out: (a, b) => out(b) - out(a),
+      age: (a, b) => (Number(b.age_days) || 0) - (Number(a.age_days) || 0),
+      plan: (a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0),
+      ach: (a, b) => (Number(b.actual) || 0) - (Number(a.actual) || 0),
+      name: (a, b) => String(a.customer_name).localeCompare(String(b.customer_name)),
+    }[sort];
+    return [...l].sort(by);
+  }, [rows, q, filter, sort]);
+  const totOut = rows.reduce((t, r) => t + out(r), 0);
+  const totPlan = rows.reduce((t, r) => t + (Number(r.amount) || 0), 0);
+  const totAch = rows.reduce((t, r) => t + (Number(r.actual) || 0), 0);
+  const totals = (
+    <div className="overflow-x-auto border-b border-gray-200 dark:border-dark-500">
+      <table className="w-full text-xs">
+        <thead className="bg-gray-100 text-[11px] uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
+          <tr>
+            <th className={th}>Section total</th>
+            <th className={clsx(th, "text-right")}>Total outstanding</th>
+            <th className={clsx(th, "text-right")}>Plan to collect</th>
+            <th className={clsx(th, "text-right")}>Achieved</th>
+            <th className={clsx(th, "text-right")}>Over 90 days</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td className={clsx(td, "font-semibold")}>All customers</td>
+            <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inr(totOut)}</td>
+            <td className={clsx(td, num, TONE.yellow, "font-semibold")}>{inr(totPlan)}</td>
+            <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inr(totAch)}</td>
+            <td className={clsx(td, num, TONE.blue)}>{inr(rows.filter((r) => Number(r.age_days) > 90).reduce((t, r) => t + out(r), 0))}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <SectionCard
+      id="sheet-sec-F"
+      title={title}
+      count={rows.length}
+      open={open}
+      onToggle={onToggle}
+      note="outstanding from Complete Ledger"
+      totals={totals}
+      actions={
+        edit && (
+          <>
+            {rows.length > 0 && (
+              <button onClick={onFill} disabled={busy} className="rounded-lg border border-white/60 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/10 disabled:opacity-50">
+                Fill empty plans with full outstanding
+              </button>
+            )}
+            <button onClick={onAdd} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
+              + Add row
+            </button>
+          </>
+        )
+      }
+    >
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        filter={filter}
+        setFilter={setFilter}
+        filters={[
+          ["all", "All"],
+          ["a30", "Age 0-30 days"],
+          ["a90", "Age 31-90 days"],
+          ["a180", "Age 91-180 days"],
+          ["aold", "Age over 180 days"],
+          ["planned", "Plan entered"],
+          ["notplanned", "No plan yet"],
+          ["received", "Received this month"],
+        ]}
+        sort={sort}
+        setSort={setSort}
+        sorts={[
+          ["out", "Outstanding (high first)"],
+          ["age", "Age (oldest first)"],
+          ["plan", "Plan to collect (high first)"],
+          ["ach", "Achieved (high first)"],
+          ["name", "Customer A-Z"],
+        ]}
+        shown={list.length}
+        total={rows.length}
+      />
+      <div className="max-h-[470px] overflow-auto">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-gray-200 text-[11px] uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">
+            <tr>
+              <th className={th}>Customer</th>
+              <th className={clsx(th, "text-right")}>Total outstanding</th>
+              <th className={th}>Pending since (invoice date)</th>
+              <th className={clsx(th, "text-right")}>Age in days</th>
+              <th className={clsx(th, "text-right")}>Plan to collect</th>
+              <th className={clsx(th, "text-right")}>Achieved</th>
+              <th className={th}>Status</th>
+              <th className={th}>Invoice nos</th>
+              <th className={th}>Remarks</th>
+              {edit && <th className={th} />}
+            </tr>
+          </thead>
+          <tbody>
+            {list.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="px-3 py-4 text-center text-gray-400">
+                  {rows.length ? "No customer matches the search / filter." : "No rows yet."}
+                </td>
+              </tr>
+            ) : (
+              list.map((r) => (
+                <tr key={r.id} className="border-t border-gray-100 dark:border-dark-600">
+                  <td className={clsx(td, "font-medium")}>
+                    {r.customer_name}
+                    {r.source === "auto" && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">auto</span>}
+                  </td>
+                  <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inr(out(r))}</td>
+                  <td className={clsx(td, "whitespace-nowrap", TONE.blue)}>{r.pending_since ? dayjs(r.pending_since).format("DD/MM/YYYY") : ""}</td>
+                  <td className={clsx(td, num, TONE.blue, Number(r.age_days) > 90 && "font-semibold text-red-600")}>{r.age_days ?? ""}</td>
+                  <td className={clsx(td, num, TONE.yellow)}>
+                    {edit ? (
+                      <span className="inline-flex items-center gap-1">
+                        <NumInput value={r.amount} onCommit={(v) => onSaveAmount(r, v)} />
+                        {out(r) > 0 && Number(r.amount) !== out(r) && (
+                          <button type="button" title="Plan to collect the full outstanding" onClick={() => onSaveAmount(r, out(r))} className="rounded bg-gray-100 px-1 py-0.5 text-[10px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600">
+                            Full
+                          </button>
+                        )}
+                      </span>
+                    ) : (
+                      inrBlank(r.amount)
+                    )}
+                  </td>
+                  <td className={clsx(td, num, TONE.blue)}>
+                    {inrBlank(r.actual)}
+                    {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
+                  </td>
+                  <td className={td}>{r.item_status}</td>
+                  <td className={clsx(td, "max-w-[160px] truncate")} title={r.invoice_no || ""}>
+                    {r.invoice_no}
+                  </td>
+                  <td className={clsx(td, "max-w-[200px] truncate text-gray-600")} title={r.remarks || ""}>
+                    {r.remarks}
+                  </td>
+                  {edit && (
+                    <td className={clsx(td, "whitespace-nowrap text-right")}>
+                      <button onClick={() => onEditRow(r)} className="mr-2 font-semibold text-primary-600 hover:underline">
+                        Edit
+                      </button>
+                      <button onClick={() => onRemove(r)} className="font-semibold text-red-600 hover:underline">
+                        Remove
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </SectionCard>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- Daily Log
+export function DailyLog({ daily, open, onToggle }) {
+  const rows = daily || [];
+  const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  return (
+    <SectionCard
+      id="sheet-sec-LOG"
+      title="Daily Log - achievement by date (from LIMS)"
+      count={rows.filter((r) => r.total || r.collection).length}
+      open={open}
+      onToggle={onToggle}
+      note="days with billing or collection"
+      totals={
+        <div className="flex flex-wrap gap-4 border-b border-gray-200 px-3 py-1.5 text-xs dark:border-dark-500">
+          <span>
+            Total billing <b>{inr(sum("total"))}</b>
+          </span>
+          <span>
+            Collection <b>{inr(sum("collection"))}</b>
+          </span>
+        </div>
+      }
+    >
+      <div className="max-h-[470px] overflow-auto">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-gray-200 text-[11px] uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">
+            <tr>
+              <th className={th}>Date</th>
+              {VERT.map(([k, l]) => (
+                <th key={k} className={clsx(th, "text-right")}>
+                  {l}
+                </th>
+              ))}
+              <th className={clsx(th, "text-right")}>Total billing</th>
+              <th className={clsx(th, "text-right")}>Collection</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.date} className="border-t border-gray-100 dark:border-dark-600">
+                <td className={clsx(td, "whitespace-nowrap")}>{dayjs(r.date).format("DD/MM/YYYY ddd")}</td>
+                {VERT.map(([k]) => (
+                  <td key={k} className={clsx(td, num, TONE.blue)}>
+                    {inrBlank(r[k])}
+                  </td>
+                ))}
+                <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inrBlank(r.total)}</td>
+                <td className={clsx(td, num, TONE.blue)}>{inrBlank(r.collection)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="sticky bottom-0 bg-gray-50 font-semibold dark:bg-dark-700">
+            <tr>
+              <td className={td}>Total</td>
+              {VERT.map(([k]) => (
+                <td key={k} className={clsx(td, num)}>
+                  {inr(sum(k))}
+                </td>
+              ))}
+              <td className={clsx(td, num)}>{inr(sum("total"))}</td>
+              <td className={clsx(td, num)}>{inr(sum("collection"))}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </SectionCard>
+  );
+}

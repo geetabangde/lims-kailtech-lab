@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useEffect, useCallback } from "react";
 import dayjs from "dayjs";
 import clsx from "clsx";
 import { toast } from "sonner";
@@ -15,6 +15,91 @@ const PACE = {
   red: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
 };
 
+const VERT = [
+  ["testing", "Testing"],
+  ["calibration", "Calibration"],
+  ["environment", "Environment"],
+];
+const SEC = [
+  ["B", "B. Calibration due this month"],
+  ["C", "C. Calibration due next month"],
+  ["D", "D. Last month's billing customers"],
+  ["E", "E. New customers"],
+  ["O", "Other planned sales"],
+  ["F", "F. Payment collection"],
+];
+const pctOf = (a, b) => (Number(b) ? `${Math.round((Number(a) / Number(b)) * 1000) / 10}%` : "-");
+
+// 2026-12-01 Executive Monthly Plan: per salesperson split by vertical + summary of sections (opened with +)
+function BdBreakdown({ r }) {
+  const cell = "px-2 py-1 text-right whitespace-nowrap tabular-nums";
+  return (
+    <div className="grid grid-cols-1 gap-4 p-3 lg:grid-cols-2">
+      <table className="text-xs">
+        <thead>
+          <tr className="bg-[#1F3864] text-white">
+            <th className="px-2 py-1 text-left">Sales by vertical</th>
+            {VERT.map(([k, l]) => (
+              <th key={k} className="px-2 py-1 text-right">
+                {l}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {[
+            ["Target (optional)", r.sales_target_v],
+            ["Planned", r.sales_planned_v],
+            ["Achieved", r.sales_achieved_v],
+          ].map(([l, v]) => (
+            <tr key={l} className="border-t border-gray-100 dark:border-dark-600">
+              <td className="bg-[#F2F2F2] px-2 py-1 font-semibold dark:bg-dark-700">{l}</td>
+              {VERT.map(([k]) => (
+                <td key={k} className={cell}>
+                  {Number(v?.[k]) ? inr(v[k]) : "-"}
+                </td>
+              ))}
+            </tr>
+          ))}
+          <tr className="border-t border-gray-100 dark:border-dark-600">
+            <td className="bg-[#F2F2F2] px-2 py-1 font-semibold dark:bg-dark-700">Unplanned billing</td>
+            <td className={cell} colSpan={3}>
+              {inr(r.unplanned)} <span className="text-[10px] text-gray-400">achieved minus customers in B to E</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table className="text-xs">
+        <thead>
+          <tr className="bg-[#1F3864] text-white">
+            <th className="px-2 py-1 text-left">Summary of sections</th>
+            <th className="px-2 py-1 text-right">Customers</th>
+            <th className="px-2 py-1 text-right">Planned</th>
+            <th className="px-2 py-1 text-right">Achieved</th>
+            <th className="px-2 py-1 text-right">Achieved %</th>
+            <th className="px-2 py-1 text-right">Gap</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SEC.filter(([x]) => x !== "O" || r.sections?.O?.rows).map(([x, l]) => {
+            const v = r.sections?.[x] || { planned: 0, achieved: 0, rows: 0 };
+            return (
+              <tr key={x} className="border-t border-gray-100 dark:border-dark-600">
+                <td className="bg-[#F2F2F2] px-2 py-1 font-semibold dark:bg-dark-700">{l}</td>
+                <td className={cell}>{v.rows}</td>
+                <td className={cell}>{inr(v.planned)}</td>
+                <td className={cell}>{inr(v.achieved)}</td>
+                <td className={cell}>{pctOf(v.achieved, v.planned)}</td>
+                <td className={cell}>{inr((Number(v.planned) || 0) - (Number(v.achieved) || 0))}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Pct({ value, pace }) {
   if (value === null || value === undefined) return <span className="text-gray-400">no target</span>;
   return <span className={clsx("rounded-full px-2 py-0.5 text-xs font-semibold", PACE[pace] || "")}>{value}%</span>;
@@ -26,6 +111,7 @@ export default function TargetVsActual() {
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState(null); // {bd_id, name, kind}
   const [rows, setRows] = useState({ loading: false, data: [], total: 0 });
+  const [openBd, setOpenBd] = useState(null); // one salesperson breakdown open at a time
 
   const load = useCallback(async () => {
     try {
@@ -97,10 +183,10 @@ export default function TargetVsActual() {
     const p = (v) => (v === null || v === undefined ? "-" : `${v}%`);
     const rowsHtml = list
       .map(
-        (r) => `<tr><td>${esc(r.name)}</td><td>${r.has_target ? inr(r.sales_target) : "-"}</td><td>${inr(r.sales_planned)}</td><td>${inr(r.sales_achieved)}</td><td>${r.has_target ? inr(r.sales_shortfall) : "-"}</td><td class="${r.sales_pace || ""}">${p(r.sales_percent)}</td><td>${r.has_target ? inr(r.payment_target) : "-"}</td><td>${inr(r.payment_planned)}</td><td>${inr(r.payment_achieved)}</td><td>${r.has_target ? inr(r.payment_shortfall) : "-"}</td><td class="${r.payment_pace || ""}">${p(r.payment_percent)}</td><td>${r.plan_submitted_on ? dayjs(r.plan_submitted_on).format("DD/MM") : "no"}</td></tr>`,
+        (r) => `<tr><td>${esc(r.name)}</td><td>${r.has_target ? inr(r.sales_target) : "-"}</td><td>${inr(r.sales_planned)}</td><td>${inr(r.sales_achieved)}</td><td>${r.has_target ? inr(r.sales_shortfall) : "-"}</td><td class="${r.sales_pace || ""}">${p(r.sales_percent)}</td><td>${inr(r.unplanned)}</td><td>${r.has_target ? inr(r.payment_target) : "-"}</td><td>${inr(r.payment_planned)}</td><td>${inr(r.payment_achieved)}</td><td>${r.has_target ? inr(r.payment_shortfall) : "-"}</td><td class="${r.payment_pace || ""}">${p(r.payment_percent)}</td><td>${r.plan_submitted_on ? dayjs(r.plan_submitted_on).format("DD/MM") : "no"}</td></tr>`,
       )
       .join("");
-    const un = data?.unassigned ? `<tr class="un"><td>Unassigned</td><td></td><td></td><td>${inr(data.unassigned.sales_achieved)}</td><td></td><td></td><td></td><td></td><td>${inr(data.unassigned.payment_achieved)}</td><td></td><td></td><td></td></tr>` : "";
+    const un = data?.unassigned ? `<tr class="un"><td>Unassigned</td><td></td><td></td><td>${inr(data.unassigned.sales_achieved)}</td><td></td><td></td><td></td><td></td><td></td><td>${inr(data.unassigned.payment_achieved)}</td><td></td><td></td><td></td></tr>` : "";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Target vs Actual ${month}</title><style>
       body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
       table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:right}th{background:#e5e7eb}
@@ -108,9 +194,9 @@ export default function TargetVsActual() {
       tfoot td{font-weight:bold;background:#f3f4f6}@media print{body{margin:8mm}}</style></head><body>
       <h1>Sales Target vs Actual - ${dayjs(`${month}-01`).format("MMMM YYYY")}</h1>
       <p>Sales = invoiced value before GST, credited to the salesperson of each job. Collection = payments received. Expected by today: ${data?.expected_percent}%. Printed ${dayjs().format("DD/MM/YYYY HH:mm")}.</p>
-      <table><thead><tr><th>Salesperson</th><th>Sales target</th><th>Planned</th><th>Achieved</th><th>Shortfall</th><th>%</th><th>Collection target</th><th>Planned</th><th>Collected</th><th>Shortfall</th><th>%</th><th>Plan submitted</th></tr></thead>
+      <table><thead><tr><th>Salesperson</th><th>Sales target</th><th>Planned</th><th>Achieved</th><th>Shortfall</th><th>%</th><th>Unplanned</th><th>Collection target</th><th>Planned</th><th>Collected</th><th>Shortfall</th><th>%</th><th>Plan submitted</th></tr></thead>
       <tbody>${rowsHtml}${un}</tbody>
-      <tfoot><tr><td>Total</td><td>${inr(t?.sales_target)}</td><td></td><td>${inr(t?.sales_achieved)}</td><td></td><td></td><td>${inr(t?.payment_target)}</td><td></td><td>${inr(t?.payment_achieved)}</td><td></td><td></td><td></td></tr></tfoot></table>
+      <tfoot><tr><td>Total</td><td>${inr(t?.sales_target)}</td><td></td><td>${inr(t?.sales_achieved)}</td><td></td><td></td><td></td><td>${inr(t?.payment_target)}</td><td></td><td>${inr(t?.payment_achieved)}</td><td></td><td></td><td></td></tr></tfoot></table>
       <script>window.onload=function(){window.print()}</script></body></html>`;
     const w = window.open("", "_blank");
     if (!w) return toast.error("Please allow pop-ups for this site to print");
@@ -119,10 +205,15 @@ export default function TargetVsActual() {
   };
 
   const exportCsv = () => {
-    const head = ["Salesperson", "Sales target", "Sales planned", "Sales achieved", "Sales shortfall", "Sales %", "Collection target", "Collection planned", "Collected", "Collection shortfall", "Collection %", "Plan submitted"];
+    const head = ["Salesperson", "Sales target", "Sales planned", "Sales achieved", "Sales shortfall", "Sales %", "Collection target", "Collection planned", "Collected", "Collection shortfall", "Collection %", "Plan submitted", "Unplanned billing", ...VERT.flatMap(([, l]) => [`${l} target`, `${l} planned`, `${l} achieved`]), ...SEC.flatMap(([x]) => [`${x} planned`, `${x} achieved`])];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = list.map((r) =>
-      [r.name, r.sales_target, r.sales_planned ?? 0, r.sales_achieved, r.sales_shortfall, r.sales_percent ?? "", r.payment_target, r.payment_planned ?? 0, r.payment_achieved, r.payment_shortfall, r.payment_percent ?? "", r.plan_submitted_on ?? ""]
+      [
+        r.name, r.sales_target, r.sales_planned ?? 0, r.sales_achieved, r.sales_shortfall, r.sales_percent ?? "", r.payment_target, r.payment_planned ?? 0, r.payment_achieved, r.payment_shortfall, r.payment_percent ?? "", r.plan_submitted_on ?? "",
+        r.unplanned ?? 0,
+        ...VERT.flatMap(([k]) => [r.sales_target_v?.[k] ?? 0, r.sales_planned_v?.[k] ?? 0, r.sales_achieved_v?.[k] ?? 0]),
+        ...SEC.flatMap(([x]) => [r.sections?.[x]?.planned ?? 0, r.sections?.[x]?.achieved ?? 0]),
+      ]
         .map(esc)
         .join(","),
     );
@@ -198,10 +289,11 @@ export default function TargetVsActual() {
           <table className="w-full text-sm">
             <thead className="bg-gray-200 text-xs font-semibold uppercase text-gray-800 dark:bg-dark-800 dark:text-dark-100">
               <tr>
+                <th className={clsx(th, "w-8")} rowSpan={2} title="Open a salesperson: split by Testing / Calibration / Environment and summary of sections" />
                 <th className={clsx(th, "text-left")} rowSpan={2}>
                   Salesperson
                 </th>
-                <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={6}>
+                <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={7}>
                   Sales (invoiced, before GST)
                 </th>
                 <th className={clsx(th, "border-l border-gray-300 text-center")} colSpan={6}>
@@ -221,6 +313,9 @@ export default function TargetVsActual() {
                 <th className={clsx(th, "text-right")}>Achieved</th>
                 <th className={clsx(th, "text-right")}>Shortfall</th>
                 <th className={clsx(th, "text-right")}>%</th>
+                <th className={clsx(th, "text-right")} title="Achieved minus the customers planned in sections B to E">
+                  Unplanned
+                </th>
                 <th className={clsx(th, "border-l border-gray-300 text-right")}>Target</th>
                 <th className={clsx(th, "text-right")}>Planned</th>
                 <th className={clsx(th, "text-right")}>Planning gap</th>
@@ -237,19 +332,33 @@ export default function TargetVsActual() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={19} className="px-3 py-6 text-center text-gray-500">
+                  <td colSpan={21} className="px-3 py-6 text-center text-gray-500">
                     Loading...
                   </td>
                 </tr>
               ) : list.length === 0 ? (
                 <tr>
-                  <td colSpan={19} className="px-3 py-6 text-center text-gray-500">
+                  <td colSpan={21} className="px-3 py-6 text-center text-gray-500">
                     No data for this month.
                   </td>
                 </tr>
               ) : (
                 list.map((r) => (
-                  <tr key={r.bd_id} className="border-t border-gray-100 dark:border-dark-600">
+                  <Fragment key={r.bd_id}>
+                  <tr className={clsx("border-t border-gray-100 dark:border-dark-600", openBd === r.bd_id && "bg-primary-50/60 dark:bg-dark-700")}>
+                    <td className="px-2 py-2">
+                      <button
+                        type="button"
+                        title={openBd === r.bd_id ? "Close" : "Split by Testing / Calibration / Environment and summary of sections"}
+                        onClick={() => setOpenBd(openBd === r.bd_id ? null : r.bd_id)}
+                        className={clsx(
+                          "inline-flex h-5 w-5 items-center justify-center rounded border text-sm font-bold leading-none",
+                          openBd === r.bd_id ? "border-primary-600 bg-primary-600 text-white" : "border-primary-400 text-primary-700 hover:bg-primary-50 dark:text-primary-300",
+                        )}
+                      >
+                        {openBd === r.bd_id ? "\u2212" : "+"}
+                      </button>
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-800 dark:text-dark-100">{r.name}</td>
                     <td className={clsx(num, "border-l border-gray-100 dark:border-dark-600")}>{r.has_target ? inr(r.sales_target) : "-"}</td>
                     <td className={num}>{inr(r.sales_planned)}</td>
@@ -263,6 +372,7 @@ export default function TargetVsActual() {
                     <td className={num}>
                       <Pct value={r.sales_percent} pace={r.sales_pace} />
                     </td>
+                    <td className={clsx(num, Number(r.unplanned) > 0 && "text-sky-700")}>{inr(r.unplanned)}</td>
                     <td className={clsx(num, "border-l border-gray-100 dark:border-dark-600")}>{r.has_target ? inr(r.payment_target) : "-"}</td>
                     <td className={num}>{inr(r.payment_planned)}</td>
                     <td className={clsx(num, r.payment_planning_gap > 0 && "text-amber-600")}>{r.payment_planning_gap === null || r.payment_planning_gap === undefined ? "-" : inr(r.payment_planning_gap)}</td>
@@ -286,10 +396,19 @@ export default function TargetVsActual() {
                       </Link>
                     </td>
                   </tr>
+                  {openBd === r.bd_id && (
+                    <tr className="border-t border-gray-100 bg-primary-50/30 dark:border-dark-600 dark:bg-dark-700/60">
+                      <td colSpan={21}>
+                        <BdBreakdown r={r} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))
               )}
               {!loading && data?.unassigned && (
                 <tr className="border-t border-gray-100 italic text-gray-500 dark:border-dark-600">
+                  <td />
                   <td className="px-3 py-2">Unassigned (no salesperson on the job / payment)</td>
                   <td className={num} colSpan={3} />
                   <td className={num}>
@@ -297,7 +416,7 @@ export default function TargetVsActual() {
                       {inr(data.unassigned.sales_achieved)}
                     </span>
                   </td>
-                  <td className={num} colSpan={5} />
+                  <td className={num} colSpan={6} />
                   <td className={num}>
                     <span className={link} onClick={() => open({ bd_id: 0, name: "Unassigned" }, "payment")}>
                       {inr(data.unassigned.payment_achieved)}
@@ -310,12 +429,14 @@ export default function TargetVsActual() {
             {!loading && list.length > 0 && manage && (
               <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-semibold dark:border-dark-500 dark:bg-dark-700">
                 <tr>
+                  <td />
                   <td className="px-3 py-2">Total</td>
                   <td className={num}>{inr(t?.sales_target)}</td>
                   <td className={num}>{inr(list.reduce((a, r) => a + (Number(r.sales_planned) || 0), 0))}</td>
                   <td className={num} />
                   <td className={num}>{inr(t?.sales_achieved)}</td>
                   <td className={num} colSpan={2} />
+                  <td className={num}>{inr(list.reduce((a, r) => a + (Number(r.unplanned) || 0), 0))}</td>
                   <td className={num}>{inr(t?.payment_target)}</td>
                   <td className={num}>{inr(list.reduce((a, r) => a + (Number(r.payment_planned) || 0), 0))}</td>
                   <td className={num} />

@@ -9,6 +9,10 @@ import { Page } from "components/shared/Page";
 // Sales Target & Planning - Step 1 (2026-11-30): management (Ruby / Sushil) sets the monthly targets per salesperson.
 const FIELDS = [
   { key: "sales_target", label: "Sales target (₹, before GST)", money: true },
+  // 2026-12-01 Executive Monthly Plan: optional targets per vertical (blank = total only)
+  { key: "testing_target", label: "of which Testing (₹, optional)", money: true },
+  { key: "calibration_target", label: "of which Calibration (₹, optional)", money: true },
+  { key: "environment_target", label: "of which Environment (₹, optional)", money: true },
   { key: "payment_target", label: "Collection target (₹)", money: true },
   { key: "old_contacted_target", label: "Old customers to contact" },
   { key: "new_approached_target", label: "New customers to approach" },
