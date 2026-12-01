@@ -12,6 +12,7 @@ import { TextEditor, Delta } from "components/shared/form/TextEditor";
 import { DatePicker } from "components/shared/form/Datepicker";
 import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs } from "../shared/UploadQuotationFields";
 import { uploadQuotation } from "../shared/lifecycleApi";
+import QuotationContacts, { seedContacts, saveQuotationContacts } from "../shared/QuotationContacts";
 
 // ----------------------------------------------------------------------
 
@@ -29,6 +30,7 @@ export default function CreateQuotationFromEnquiry() {
 
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [qContacts, setQContacts] = useState(null); // null = untouched: the quotation keeps its old single contact
     // 2026-11-27: regular quotation (items added next) or an uploaded PDF
     const [mode, setMode] = useState(QUOTATION_MODES.regular);
     const [upNumber, setUpNumber] = useState("");
@@ -310,12 +312,14 @@ export default function CreateQuotationFromEnquiry() {
                     { number: upNumber, amount: upAmount, note: upNote, file: upFile },
                 );
                 const upRes = await uploadQuotation(fd);
+                if (qContacts !== null) await saveQuotationContacts(axios, type === "calibration" ? "cal" : "test", upRes.data?.quotation_id, qContacts);
                 toast.success(upRes.data?.message || "Quotation uploaded and saved");
                 navigate(`/dashboards/sales/${type}-quotations/view/${upRes.data.quotation_id}`);
                 return;
             }
             const res = await axios.post("/sales/create-quotation", payload);
             if (res.data.status === true || res.data.status === "true") {
+                if (qContacts !== null) await saveQuotationContacts(axios, String(formData.vertical) === "1" ? "cal" : "test", res.data.quotation_id, qContacts);
                 toast.success(res.data.message || "New Quotation has been Added ✅");
 
                 // Determine navigation based on vertical
@@ -543,6 +547,8 @@ export default function CreateQuotationFromEnquiry() {
                             )}
 
                             <hr className="border-gray-200 dark:border-gray-700" />
+
+                            <QuotationContacts rows={qContacts ?? seedContacts([], formData.cperson, formData)} onChange={setQContacts} />
 
                             {/* Customer Type */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">

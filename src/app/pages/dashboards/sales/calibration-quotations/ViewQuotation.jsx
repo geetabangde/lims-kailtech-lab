@@ -8,6 +8,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 
 import logo from "assets/krtc.jpg";
 import UploadedQuotationPanel from "../shared/UploadedQuotationPanel";
+import { loadQuotationContacts } from "../shared/QuotationContacts";
 
 // ----------------------------------------------------------------------
 
@@ -27,6 +28,16 @@ export default function ViewQuotation() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [companyInfo, setCompanyInfo] = useState(null);
+  const [qContacts, setQContacts] = useState([]); // quotation-only contact persons (empty = old single contact)
+  useEffect(() => {
+    let on = true;
+    loadQuotationContacts(axios, "cal", id).then((l) => {
+      if (on) setQContacts(l);
+    });
+    return () => {
+      on = false;
+    };
+  }, [id]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -251,7 +262,21 @@ export default function ViewQuotation() {
 
             {/* Kind Attn (Centered) */}
             <div style={{ textAlign: "center", margin: "30px 0", fontSize: 14 }}>
-              Kind Attn. : {customer?.contact_person}
+              Kind Attn. :{" "}
+              {qContacts.length
+                ? qContacts.map((c, i) => (
+                    <span key={i}>
+                      {i > 0 ? "; " : ""}
+                      {c.name}
+                      {c.designation ? ` (${c.designation})` : ""}
+                    </span>
+                  ))
+                : customer?.contact_person}
+              {qContacts.some((c) => c.mobile || c.email) && (
+                <div style={{ fontSize: 12, marginTop: 4 }}>
+                  {qContacts.map((c, i) => (c.mobile || c.email ? <div key={i}>{[c.name, c.mobile && `Mobile: ${c.mobile}`, c.email && `E-mail: ${c.email}`].filter(Boolean).join(" - ")}</div> : null))}
+                </div>
+              )}
             </div>
 
             {/* Opening Text */}

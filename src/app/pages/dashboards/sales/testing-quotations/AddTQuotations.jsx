@@ -11,6 +11,7 @@ import dayjs from "dayjs";
 import { TextEditor } from "components/shared/form/TextEditor";
 import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs } from "../shared/UploadQuotationFields";
 import { uploadQuotation } from "../shared/lifecycleApi";
+import QuotationContacts, { seedContacts, saveQuotationContacts } from "../shared/QuotationContacts";
 
 export default function AddTestingQuotation() {
   const navigate = useNavigate();
@@ -60,6 +61,7 @@ export default function AddTestingQuotation() {
   const [customers, setCustomers] = useState([]);
   const [customerAddresses, setCustomerAddresses] = useState([]);
   const [contacts, setContacts] = useState([]);
+  const [qContacts, setQContacts] = useState(null); // null = untouched: the quotation keeps its old single contact
   const [customerTypes, setCustomerTypes] = useState([]);
   const [specificPurposes, setSpecificPurposes] = useState([]);
   const [countries, setCountries] = useState([]);
@@ -302,6 +304,7 @@ export default function AddTestingQuotation() {
           { number: upNumber, amount: upAmount, note: upNote, file: upFile },
         );
         const upRes = await uploadQuotation(fd);
+        if (qContacts !== null) await saveQuotationContacts(axios, "test", upRes.data?.quotation_id, qContacts);
         toast.success(upRes.data?.message || "Quotation uploaded and saved");
         navigate(`/dashboards/sales/testing-quotations/view/${upRes.data.quotation_id}`);
         return;
@@ -309,6 +312,7 @@ export default function AddTestingQuotation() {
 
       const res = await axios.post("/sales/add-testing-quotation", payload);
       if (res.data.status === "true" || res.data.status === true) {
+        if (qContacts !== null) await saveQuotationContacts(axios, "test", res.data.quotation_id, qContacts);
         toast.success(res.data.message || "Quotation created successfully");
         navigate(`/dashboards/sales/testing-quotations/items/${res.data.quotation_id}`);
       } else {
@@ -380,6 +384,9 @@ export default function AddTestingQuotation() {
               </div>
 
               {/* Customer Type */}
+              <div className="md:col-span-2">
+                <QuotationContacts rows={qContacts ?? seedContacts(contacts, formData.cperson, formData)} onChange={setQContacts} />
+              </div>
               <div className="form-group">
                 <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-dark-100">
                   Customer Type

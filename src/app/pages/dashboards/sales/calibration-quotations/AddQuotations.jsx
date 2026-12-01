@@ -10,6 +10,7 @@ import dayjs from "dayjs";
 import { TextEditor } from "components/shared/form/TextEditor";
 import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs } from "../shared/UploadQuotationFields";
 import { uploadQuotation } from "../shared/lifecycleApi";
+import QuotationContacts, { seedContacts, saveQuotationContacts } from "../shared/QuotationContacts";
 
 export default function AddQuotations() {
   const navigate = useNavigate();
@@ -67,6 +68,7 @@ export default function AddQuotations() {
   const [isIndianCountry, setIsIndianCountry] = useState(false);
   const [addresses, setAddresses] = useState([]);
   const [contacts, setContacts] = useState([]);
+  const [qContacts, setQContacts] = useState(null); // null = untouched: the quotation keeps its old single contact
 
   const MODE_OPTIONS = [
     { value: "0", label: "Telephone" },
@@ -273,6 +275,7 @@ export default function AddQuotations() {
           { number: upNumber, amount: upAmount, note: upNote, file: upFile },
         );
         const upRes = await uploadQuotation(fd);
+        if (qContacts !== null) await saveQuotationContacts(axios, "cal", upRes.data?.quotation_id, qContacts);
         toast.success(upRes.data?.message || "Quotation uploaded and saved");
         navigate(`/dashboards/sales/calibration-quotations/view/${upRes.data.quotation_id}`);
         return;
@@ -280,6 +283,7 @@ export default function AddQuotations() {
 
       const res = await axios.post("/sales/add-quotations", payload);
       if (res.data.status === "true" || res.data.status === true) {
+        if (qContacts !== null) await saveQuotationContacts(axios, "cal", res.data.id, qContacts);
         toast.success(res.data.message || "Quotation created successfully");
         navigate(`/dashboards/sales/calibration-quotations/add-items/${res.data.id}`);
       } else {
@@ -351,6 +355,9 @@ export default function AddQuotations() {
               </div>
 
               {/* Customer Type */}
+              <div className="md:col-span-2">
+                <QuotationContacts rows={qContacts ?? seedContacts(contacts, formData.cperson, formData)} onChange={setQContacts} />
+              </div>
               <div className="form-group">
                 <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-dark-100">
                   Customer Type

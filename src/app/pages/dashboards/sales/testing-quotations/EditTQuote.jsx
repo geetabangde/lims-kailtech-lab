@@ -9,6 +9,7 @@ import { DatePicker } from "components/shared/form/Datepicker";
 import dayjs from "dayjs";
 import { TextEditor } from "components/shared/form/TextEditor";
 import { parseUserPermissions } from "utils/permissions";
+import QuotationContacts, { seedContacts, saveQuotationContacts, loadQuotationContacts } from "../shared/QuotationContacts";
 
 export default function EditTestingQuotation() {
     const { id } = useParams();
@@ -58,6 +59,16 @@ export default function EditTestingQuotation() {
     const [specificPurposes, setSpecificPurposes] = useState([]);
     const [addresses, setAddresses] = useState([]);
     const [contacts, setContacts] = useState([]);
+    const [qContacts, setQContacts] = useState(null); // null = untouched: the quotation keeps its old single contact
+    useEffect(() => {
+      let on = true;
+      loadQuotationContacts(axios, "test", id).then((l) => {
+        if (on && l.length) setQContacts(l);
+      });
+      return () => {
+        on = false;
+      };
+    }, [id]);
     const [countries, setCountries] = useState([]);
 
     const MODE_OPTIONS = [
@@ -248,6 +259,7 @@ export default function EditTestingQuotation() {
 
             const res = await axios.post("/sales/update-testing-quotation", payload);
             if (res.data.status === "true" || res.data.status === true) {
+                if (qContacts !== null) await saveQuotationContacts(axios, "test", id, qContacts);
                 toast.success(res.data.message || "Quotation updated successfully");
                 navigate("/dashboards/sales/testing-quotations");
             } else {
@@ -470,6 +482,9 @@ export default function EditTestingQuotation() {
                             </div>
 
                             {/* Customer Type */}
+                            <div className="md:col-span-2">
+                              <QuotationContacts rows={qContacts ?? seedContacts(contacts, formData.cperson, formData)} onChange={setQContacts} />
+                            </div>
                             <div className="form-group">
                                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                                     Customer Type

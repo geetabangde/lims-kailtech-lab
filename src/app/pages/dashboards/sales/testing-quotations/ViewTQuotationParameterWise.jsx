@@ -5,11 +5,22 @@ import { Card, Button } from "components/ui";
 import axios from "utils/axios";
 import dayjs from "dayjs";
 import { Printer } from "lucide-react";
+import { loadQuotationContacts } from "../shared/QuotationContacts";
 
 export default function ViewTQuotationParameterWise() {
     const { id } = useParams();
     const [loading, setLoading] = useState(true);
     const [quotation, setQuotation] = useState(null);
+    const [qContacts, setQContacts] = useState([]); // quotation-only contact persons (empty = old single contact)
+    useEffect(() => {
+      let on = true;
+      loadQuotationContacts(axios, "test", id).then((l) => {
+        if (on) setQContacts(l);
+      });
+      return () => {
+        on = false;
+      };
+    }, [id]);
     const [items, setItems] = useState([]);
     const [statutoryDetails, setStatutoryDetails] = useState([]);
     const [companyInfo, setCompanyInfo] = useState(null);
@@ -173,12 +184,23 @@ export default function ViewTQuotationParameterWise() {
                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", border: border, borderTop: "none", marginBottom: 30 }}>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Kind Attn:</div>
-                                <div style={{ fontWeight: "600" }}>{quotation.contactpersonname || "N/A"}</div>
+                                <div style={{ fontWeight: "600" }}>{qContacts.length ? qContacts.map((c, i) => <div key={i}>{c.name}{c.designation ? `, ${c.designation}` : ""}</div>) : quotation.contactpersonname || "N/A"}</div>
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Contact Details:</div>
+                                {qContacts.length ? (
+                                  qContacts.map((c, i) => (
+                                    <div key={i} style={{ fontSize: 13 }}>
+                                      {c.name}: {c.mobile || "-"}
+                                      {c.email ? ` / ${c.email}` : ""}
+                                    </div>
+                                  ))
+                                ) : (
+                                  <>
                                 <div style={{ fontSize: 13 }}>Mobile: {String(quotation.contactpersonmobile || "").replace(/^\s*Mobile\s*:\s*/i, "").trim() || "N/A"}</div>
                                 <div style={{ fontSize: 13 }}>Email: {quotation.concernpersonemail || "N/A"}</div>
+                                  </>
+                                )}
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Enquiry No:</div>

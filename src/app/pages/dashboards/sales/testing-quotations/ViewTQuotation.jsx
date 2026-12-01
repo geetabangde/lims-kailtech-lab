@@ -9,6 +9,7 @@ import { Printer } from "lucide-react";
 
 import logo from "assets/krtc.jpg";
 import UploadedQuotationPanel from "../shared/UploadedQuotationPanel";
+import { loadQuotationContacts } from "../shared/QuotationContacts";
 
 // ----------------------------------------------------------------------
 
@@ -31,6 +32,16 @@ export default function ViewTQuotation() {
     const [items, setItems] = useState([]);
     const [customerInfo, setCustomerInfo] = useState(null);
     const [contactPerson, setContactPerson] = useState(null);
+    const [qContacts, setQContacts] = useState([]); // quotation-only contact persons (empty = old single contact)
+    useEffect(() => {
+      let on = true;
+      loadQuotationContacts(axios, "test", id).then((l) => {
+        if (on) setQContacts(l);
+      });
+      return () => {
+        on = false;
+      };
+    }, [id]);
 
     // 2026-12-01: Contact Details must show the contact person chosen on the quotation (customer-contact / enquiry),
     // not the customer master's mobile / e-mail. Master text is only a last fallback (stored as "Mobile: 98...", so strip the label).
@@ -180,12 +191,23 @@ export default function ViewTQuotation() {
                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", border: border, borderTop: "none", marginBottom: 30 }}>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Kind Attn:</div>
-                                <div style={{ fontWeight: "600" }}>{(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.contactpersonname : (contactPerson?.name || quote.contactpersonname)}</div>
+                                <div style={{ fontWeight: "600" }}>{qContacts.length ? qContacts.map((c, i) => <div key={i}>{c.name}{c.designation ? `, ${c.designation}` : ""}</div>) : ((!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.contactpersonname : (contactPerson?.name || quote.contactpersonname))}</div>
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Contact Details:</div>
+                                {qContacts.length ? (
+                                  qContacts.map((c, i) => (
+                                    <div key={i} style={{ fontSize: 13 }}>
+                                      {c.name}: {c.mobile || "-"}
+                                      {c.email ? ` / ${c.email}` : ""}
+                                    </div>
+                                  ))
+                                ) : (
+                                  <>
                                 <div style={{ fontSize: 13 }}>Mobile: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonmobile : (cleanMobile(contactPerson?.mobile) || cleanMobile(quote.concernpersonmobile) || cleanMobile(customerInfo?.mobile))}</div>
                                 <div style={{ fontSize: 13 }}>Email: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonemail : (contactPerson?.email || quote.concernpersonemail || customerInfo?.email)}</div>
+                                  </>
+                                )}
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Enquiry No:</div>

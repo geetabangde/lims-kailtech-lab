@@ -9,6 +9,7 @@ import CreatableSelect from "react-select/creatable";
 import { DatePicker } from "components/shared/form/Datepicker";
 import { TextEditor } from "components/shared/form/TextEditor";
 import dayjs from "dayjs";
+import QuotationContacts, { seedContacts, saveQuotationContacts, loadQuotationContacts } from "../shared/QuotationContacts";
 
 // ----------------------------------------------------------------------
 
@@ -65,6 +66,16 @@ export default function EditQuotations() {
   const [specificPurposes, setSpecificPurposes] = useState([]);
   const [addresses, setAddresses] = useState([]);
   const [contacts, setContacts] = useState([]);
+  const [qContacts, setQContacts] = useState(null); // null = untouched: the quotation keeps its old single contact
+  useEffect(() => {
+    let on = true;
+    loadQuotationContacts(axios, "cal", id).then((l) => {
+      if (on && l.length) setQContacts(l);
+    });
+    return () => {
+      on = false;
+    };
+  }, [id]);
   const [statutoryDetails, setStatutoryDetails] = useState([]);
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [countries, setCountries] = useState([]);
@@ -288,6 +299,7 @@ export default function EditQuotations() {
       const res = await axios.post("/sales/update-calib-quotation", payload);
       if (res.data.status === "true" || res.data.status === true) {
         toast.success(res.data.message || "Quotation updated successfully");
+        if (qContacts !== null) await saveQuotationContacts(axios, "cal", id, qContacts);
         navigate("/dashboards/sales/calibration-quotations", { state: { refetch: true } });
       } else {
         toast.error(res.data.message || "Failed to update quotation");
@@ -509,6 +521,9 @@ export default function EditQuotations() {
               )}
 
               {/* Reordered: Customer Type and Specific Purpose move here */}
+              <div className="md:col-span-2">
+                <QuotationContacts rows={qContacts ?? seedContacts(contacts, formData.cperson, formData)} onChange={setQContacts} />
+              </div>
               <div className="form-group">
                 <label className={labelCls}>Customer Type</label>
                 <Select
