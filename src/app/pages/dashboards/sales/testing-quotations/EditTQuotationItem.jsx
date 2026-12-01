@@ -39,6 +39,8 @@ export default function EditTQuotationItem() {
         disctype: 1,
         mobilisation: 0,
         witness: 0,
+        witnessnumber: 0,
+        witnesstype: 1,
         sampleprep: 0,
         gstnumber: 18,
         gsttype: 2,
@@ -157,7 +159,9 @@ export default function EditTQuotationItem() {
                     disctype: Number(taxData.disctype),
                     discount: totals.discount,
                     mobilisation: Number(taxData.mobilisation),
-                    witness: Number(taxData.witness),
+                    witness: totals.witness,
+                    witnessnumber: Number(taxData.witnessnumber || 0),
+                    witnesstype: Number(taxData.witnesstype),
                     sampleprep: Number(taxData.sampleprep),
                     gstnumber: Number(taxData.gstnumber),
                     gsttype: Number(taxData.gsttype),
@@ -203,6 +207,9 @@ export default function EditTQuotationItem() {
                         disctype: q?.disctype || 1,
                         mobilisation: q?.mobilisation || 0,
                         witness: q?.witness || 0,
+                        // Legacy quotes have no witnessnumber/witnesstype: fall back to the saved amount in ₹
+                        witnessnumber: (q?.witnesstype ? q?.witnessnumber : q?.witness) || 0,
+                        witnesstype: q?.witnesstype || 1,
                         sampleprep: q?.sampleprep || 0,
                         gstnumber: q?.gstnumber || 18,
                         gsttype: q?.gsttype || 2,
@@ -350,7 +357,7 @@ export default function EditTQuotationItem() {
 
     const totals = useMemo(() => {
         const subtotal = [...existingItems, ...newItems].reduce((sum, item) => sum + Number(item.total || 0), 0);
-        const { discnumber, disctype, mobilisation, witness, sampleprep, gstnumber, gsttype, freight } = taxData;
+        const { discnumber, disctype, mobilisation, witnessnumber, witnesstype, sampleprep, gstnumber, gsttype, freight } = taxData;
 
         let discount = 0;
         if (Number(discnumber) !== 0) {
@@ -358,7 +365,9 @@ export default function EditTQuotationItem() {
         }
 
         const afterDiscount = subtotal - discount;
-        const baseForGst = afterDiscount + Number(mobilisation) + Number(sampleprep) + Number(witness) + Number(freight);
+        // Witness charges: ₹ amount, or % of subtotal (same basis as discount / legacy LIMS)
+        const witness = Number(witnesstype) === 2 ? (subtotal * Number(witnessnumber || 0)) / 100 : Number(witnessnumber || 0);
+        const baseForGst = afterDiscount + Number(mobilisation) + Number(sampleprep) + witness + Number(freight);
 
         let gstAmount = 0;
         if (Number(gstnumber) !== 0) {
@@ -368,6 +377,7 @@ export default function EditTQuotationItem() {
         return {
             subtotal,
             discount,
+            witness,
             afterDiscount,
             gstAmount,
             total: baseForGst + gstAmount
@@ -393,7 +403,9 @@ export default function EditTQuotationItem() {
                 disctype: Number(taxData.disctype),
                 discount: totals.discount,
                 mobilisation: Number(taxData.mobilisation),
-                witness: Number(taxData.witness),
+                witness: totals.witness,
+                witnessnumber: Number(taxData.witnessnumber || 0),
+                witnesstype: Number(taxData.witnesstype),
                 sampleprep: Number(taxData.sampleprep),
                 gstnumber: Number(taxData.gstnumber),
                 gsttype: Number(taxData.gsttype),
@@ -769,13 +781,23 @@ export default function EditTQuotationItem() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-sm font-medium text-gray-700 dark:text-dark-300 mb-1 block">Witness Charges</label>
-                                    <input
-                                        type="number"
-                                        value={taxData.witness}
-                                        onChange={(e) => setTaxData(prev => ({ ...prev, witness: e.target.value }))}
-                                        className="dark:bg-dark-900 dark:border-dark-500 dark:text-dark-100 dark:placeholder-dark-400 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                        placeholder="Witness Charges"
-                                    />
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="number"
+                                            value={taxData.witnessnumber}
+                                            onChange={(e) => setTaxData(prev => ({ ...prev, witnessnumber: e.target.value }))}
+                                            className="dark:bg-dark-900 dark:border-dark-500 dark:text-dark-100 dark:placeholder-dark-400 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                            placeholder="Witness Charges"
+                                        />
+                                        <select
+                                            value={taxData.witnesstype}
+                                            onChange={(e) => setTaxData(prev => ({ ...prev, witnesstype: e.target.value }))}
+                                            className="dark:bg-dark-900 dark:border-dark-500 dark:text-dark-100 w-24 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                        >
+                                            <option value="1">₹</option>
+                                            <option value="2">%</option>
+                                        </select>
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="text-sm font-medium text-gray-700 dark:text-dark-300 mb-1 block">Sample Prep Charges</label>
@@ -848,8 +870,8 @@ export default function EditTQuotationItem() {
                                 <span className="font-medium text-gray-900 dark:text-dark-50">₹ {Number(taxData.mobilisation || 0).toLocaleString()}</span>
                             </div>
                             <div className="flex justify-between text-gray-600 dark:text-dark-300">
-                                <span>Witness Charges</span>
-                                <span className="font-medium text-gray-900 dark:text-dark-50">₹ {Number(taxData.witness || 0).toLocaleString()}</span>
+                                <span>Witness Charges{Number(taxData.witnesstype) === 2 ? ` (${Number(taxData.witnessnumber || 0)}%)` : ""}</span>
+                                <span className="font-medium text-gray-900 dark:text-dark-50">₹ {totals.witness.toLocaleString()}</span>
                             </div>
                             <div className="flex justify-between text-gray-600 dark:text-dark-300">
                                 <span>Sample Prep Charges</span>
