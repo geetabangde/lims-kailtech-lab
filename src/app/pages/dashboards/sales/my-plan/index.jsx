@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import dayjs from "dayjs";
 import clsx from "clsx";
 import { toast } from "sonner";
@@ -94,6 +94,24 @@ const SECTIONS = [
   },
 ];
 const MONEYISH = ["money", "actual", "billing", "planned"];
+// table 7: last month split and planned split by type (2026-12-01, management request)
+const SPLIT_KEYS = [
+  ["calibration", "Calibration"],
+  ["testing", "Testing"],
+  ["environment", "Environment testing"],
+];
+const lastSplit = (r) => {
+  const dt = r.details || {};
+  return { calibration: Number(dt.calibration) || 0, testing: Number(dt.testing) || 0, environment: Number(dt.environment) || 0 };
+};
+const plannedSplit = (r) => {
+  const p = r.details?.planned;
+  return p && typeof p === "object" ? p : null;
+};
+const hasSplit = (r) => {
+  const p = plannedSplit(r);
+  return !!p && SPLIT_KEYS.some(([k]) => Number(p[k]) > 0);
+};
 
 const EMPTY = {
   id: 0, customer_id: null, customer_name: "", amount: "", plan_date: "", product_service: "", invoice_no: "",
@@ -155,6 +173,97 @@ function CustomerPicker({ value, customerId, onChange }) {
   );
 }
 
+// table 7 open row: last month's billing by type and this month's plan by type (total = planned this month)
+function SplitRow({ r, cols, edit, td, onSave }) {
+  const last = lastSplit(r);
+  const p = plannedSplit(r) || {};
+  const init = () => Object.fromEntries(SPLIT_KEYS.map(([k]) => [k, Number(p[k]) > 0 ? String(Number(p[k])) : ""]));
+  const [draft, setDraft] = useState(init);
+  const pKey = JSON.stringify(p);
+  useEffect(() => setDraft(init()), [pKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = SPLIT_KEYS.reduce((t, [k]) => t + (Number(draft[k]) || 0), 0);
+  const toNums = (o) => Object.fromEntries(SPLIT_KEYS.map(([k]) => [k, Number(o[k]) || 0]));
+  const commit = () => {
+    const now = toNums(draft);
+    const before = toNums(p);
+    if (SPLIT_KEYS.every(([k]) => now[k] === before[k])) return;
+    onSave(now);
+  };
+  const month = r.details?.month ? dayjs(`${r.details.month}-01`).format("MMMM YYYY") : "Last month";
+  return (
+    <tr className="bg-primary-50/60 text-xs dark:bg-dark-700">
+      {cols.map(([k]) => (
+        <td key={k} className={clsx(td, "align-top", (k === "ref_amount" || k === "amount") && "text-right")}>
+          {k === "customer_name" && (
+            <div className="space-y-1.5 pl-4 text-gray-600 dark:text-dark-200">
+              <div className="font-semibold text-gray-700 dark:text-dark-100">{month} billing (before GST) and this month&apos;s plan by type</div>
+              {SPLIT_KEYS.map(([sk, label]) => (
+                <div key={sk} className="flex h-7 items-center">{label}</div>
+              ))}
+              <div className="flex h-7 items-center font-semibold">Total</div>
+            </div>
+          )}
+          {k === "ref_amount" && (
+            <div className="space-y-1.5">
+              <div className="font-semibold text-gray-500">Last month</div>
+              {SPLIT_KEYS.map(([sk]) => (
+                <div key={sk} className="flex h-7 items-center justify-end">{inr(last[sk])}</div>
+              ))}
+              <div className="flex h-7 items-center justify-end font-semibold">{inr(r.ref_amount)}</div>
+            </div>
+          )}
+          {k === "amount" && (
+            <div className="space-y-1.5">
+              <div className="font-semibold text-gray-500">Planned this month</div>
+              {SPLIT_KEYS.map(([sk, label]) => (
+                <div key={sk} className="flex h-7 items-center justify-end gap-1">
+                  {edit ? (
+                    <>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="0"
+                        aria-label={`Planned ${label}`}
+                        value={draft[sk]}
+                        onChange={(e) => setDraft((d0) => ({ ...d0, [sk]: e.target.value }))}
+                        onBlur={commit}
+                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                        className="h-7 w-28 rounded border border-gray-300 bg-white px-2 text-right text-xs dark:border-dark-500 dark:bg-dark-800"
+                      />
+                      {last[sk] > 0 && Number(draft[sk]) !== last[sk] && (
+                        <button
+                          type="button"
+                          title={`Use last month's ${label} billing`}
+                          className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            const nd = { ...draft, [sk]: String(last[sk]) };
+                            setDraft(nd);
+                            onSave(toNums(nd));
+                          }}
+                        >
+                          Same
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    inr(p[sk])
+                  )}
+                </div>
+              ))}
+              <div className="flex h-7 items-center justify-end font-semibold">{inr(edit ? total : r.amount)}</div>
+              {edit && !hasSplit(r) && Number(r.amount) > 0 && (
+                <div className="text-[10px] font-normal text-amber-700">Entering the split replaces the single total {inr(r.amount)}</div>
+              )}
+            </div>
+          )}
+        </td>
+      ))}
+      {edit && <td className={td} />}
+    </tr>
+  );
+}
+
 export default function MyPlan() {
   const [params] = useSearchParams();
   const [month, setMonth] = useState(params.get("month") || dayjs().format("YYYY-MM"));
@@ -164,6 +273,7 @@ export default function MyPlan() {
   const [form, setForm] = useState(null); // {section, ...row}
   const [saving, setSaving] = useState(false);
   const [log, setLog] = useState(null);
+  const [openRow, setOpenRow] = useState(null); // table 7: only one row's split open at a time
 
   const load = useCallback(async () => {
     try {
@@ -260,7 +370,7 @@ export default function MyPlan() {
     let ok = 0;
     for (const r of rows) {
       try {
-        await saveRow(r, { amount: r.ref_amount }, true);
+        await saveRow(r, { amount: r.ref_amount, planned_split: lastSplit(r) }, true);
         ok++;
       } catch {
         /* keep going */
@@ -287,30 +397,35 @@ export default function MyPlan() {
 
   const cell = (r, [k, , type]) => {
     if (type === "billing") {
-      const dt = r.details || {};
+      const open = openRow === r.id;
       return (
-        <span className="group relative cursor-help border-b border-dotted border-gray-400" title={`Calibration ${inr(dt.calibration)} | Testing ${inr(dt.testing)} | Environment testing ${inr(dt.environment)}`}>
+        <span className="inline-flex items-center justify-end gap-1.5">
           {inr(r[k])}
-          <span className="pointer-events-none absolute right-0 top-5 z-30 hidden w-60 rounded-lg border border-gray-200 bg-white p-2 text-left text-xs font-normal text-gray-700 shadow-lg group-hover:block dark:border-dark-500 dark:bg-dark-700 dark:text-dark-100">
-            <span className="mb-1 block font-semibold">{dt.month ? dayjs(`${dt.month}-01`).format("MMMM YYYY") : "Last month"} (before GST)</span>
-            <span className="flex justify-between">
-              <span>Calibration</span>
-              <span>{inr(dt.calibration)}</span>
-            </span>
-            <span className="flex justify-between">
-              <span>Testing</span>
-              <span>{inr(dt.testing)}</span>
-            </span>
-            <span className="flex justify-between">
-              <span>Environment testing</span>
-              <span>{inr(dt.environment)}</span>
-            </span>
-          </span>
+          <button
+            type="button"
+            title={open ? "Hide Calibration / Testing / Environment testing" : "Show Calibration / Testing / Environment testing"}
+            aria-label={open ? "Hide split" : "Show split"}
+            onClick={() => setOpenRow(open ? null : r.id)}
+            className={clsx(
+              "inline-flex h-5 w-5 items-center justify-center rounded border text-sm font-bold leading-none",
+              open ? "border-primary-600 bg-primary-600 text-white" : "border-primary-400 text-primary-700 hover:bg-primary-50 dark:text-primary-300",
+            )}
+          >
+            {open ? "\u2212" : "+"}
+          </button>
         </span>
       );
     }
     if (type === "planned") {
       if (!edit) return inr(r[k]);
+      if (r.section === "billing" && hasSplit(r)) {
+        return (
+          <span className="inline-flex items-center gap-1" title="Total of the Calibration / Testing / Environment testing plan - open the row (+) to change it">
+            <span className="inline-block h-8 w-28 rounded border border-gray-200 bg-gray-50 px-2 text-right text-sm font-semibold leading-8 dark:border-dark-500 dark:bg-dark-700">{inr(r[k])}</span>
+            <span className="rounded bg-violet-100 px-1 text-[10px] font-semibold text-violet-700">split</span>
+          </span>
+        );
+      }
       return (
         <span className="inline-flex items-center gap-1">
           <input
@@ -337,7 +452,7 @@ export default function MyPlan() {
               className="rounded bg-gray-100 px-1.5 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600"
               onClick={async () => {
                 try {
-                  await saveRow(r, { amount: r.ref_amount });
+                  await saveRow(r, { amount: r.ref_amount, ...(r.section === "billing" ? { planned_split: lastSplit(r) } : {}) });
                   load();
                 } catch (err) {
                   toast.error(err.message);
@@ -618,7 +733,8 @@ export default function MyPlan() {
                         </tr>
                       ) : (
                         rows.map((r) => (
-                          <tr key={r.id} className="border-t border-gray-100 dark:border-dark-600">
+                          <Fragment key={r.id}>
+                          <tr className={clsx("border-t border-gray-100 dark:border-dark-600", s.key === "billing" && openRow === r.id && "bg-primary-50/60 dark:bg-dark-700")}>
                             {s.cols.map((c) => (
                               <td key={c[0]} className={clsx(td, MONEYISH.includes(c[2]) && "whitespace-nowrap text-right")}>
                                 {cell(r, c)}
@@ -635,6 +751,23 @@ export default function MyPlan() {
                               </td>
                             )}
                           </tr>
+                          {s.key === "billing" && openRow === r.id && (
+                            <SplitRow
+                              r={r}
+                              cols={s.cols}
+                              edit={edit}
+                              td={td}
+                              onSave={async (split) => {
+                                try {
+                                  await saveRow(r, { planned_split: split });
+                                  load();
+                                } catch (err) {
+                                  toast.error(err.message);
+                                }
+                              }}
+                            />
+                          )}
+                          </Fragment>
                         ))
                       )}
                     </tbody>
