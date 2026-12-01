@@ -346,6 +346,8 @@ export default function EditTestingInvoice() {
   const [brnnos, setBrnnos] = useState("");
   const [remark, setRemark] = useState("");
   const [billingInfo, setBillingInfo] = useState(null);
+  // 2026-12-01 (Alok, invoice 19591): billing party / GST / PAN refreshed from the TRF's current billing detail on open
+  const [trfSync, setTrfSync] = useState(null);
   const [states, setStates] = useState([]);
   const [invoicedate, setInvoicedate] = useState(new Date().toISOString().slice(0, 10));
 
@@ -411,16 +413,14 @@ export default function EditTestingInvoice() {
       setInvoiceNo(inv.invoiceno ?? "");
 
       const cid = String(inv.customerid ?? "");
+      let effCid = cid;
       const pt  = inv.potype ?? "Normal";
       const loadedPo = inv.ponumber ?? "";
       const loadedInwards = Array.isArray(inv.inwardid)
         ? inv.inwardid.map(String)
         : String(inv.inwardid ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
-      setCustomerid(cid);
       setPotype(pt);
-      setSelectedPo(loadedPo);
-      setSelectedInwards(loadedInwards);
       setInvoicedate(slashToIso(inv.invoicedate) || new Date().toISOString().slice(0, 10));
       setRemark(inv.remark ?? "");
       setBrnnos(inv.brnnos ?? "");
@@ -502,7 +502,42 @@ export default function EditTestingInvoice() {
 
         setItems(mapped);
         setHasMeterGlobal(mapped.some((i) => i.hasMeter));
+
+        // 2026-12-01 (Alok, invoice 19591): the invoice keeps its own copy of party / GST / PAN. When the TRF's billing
+        // detail was changed after the invoice was made, take the TRF's current billing party (only while no e-invoice).
+        const tc = itemsData.customer ?? null;
+        if (tc && !inv.irn) {
+          const custList = custRes.data?.data ?? custRes.data ?? [];
+          const custName = (cId) => (Array.isArray(custList) ? custList.find((c) => String(c.id) === String(cId))?.name : "") || `#${cId}`;
+          const changes = [];
+          const tcId = tc.id ? String(tc.id) : "";
+          if (tcId && tcId !== cid) {
+            changes.push(`Customer: ${custName(cid)} -> ${custName(tcId)}`);
+            effCid = tcId;
+          }
+          const same = (a, b) => String(a ?? "").trim().toUpperCase() === String(b ?? "").trim().toUpperCase();
+          if (tc.name && !same(tc.name, inv.customername)) changes.push(`Billing name: ${inv.customername || "-"} -> ${tc.name}`);
+          if (tc.gstno && !same(tc.gstno, inv.gstno)) changes.push(`GSTIN: ${inv.gstno || "-"} -> ${tc.gstno}`);
+          if (tc.pan && !same(tc.pan, inv.pan)) changes.push(`PAN: ${inv.pan || "-"} -> ${tc.pan}`);
+          if (tc.statecode && String(tc.statecode) !== String(inv.statecode ?? "")) changes.push(`State code: ${inv.statecode || "-"} -> ${tc.statecode}`);
+          if (changes.length) {
+            setBillingInfo((prev) => ({
+              ...(prev ?? {}),
+              ...(tc.name ? { name: tc.name } : {}),
+              ...(tc.address ? { address: tc.address } : {}),
+              ...(tc.addressid ? { addressid: tc.addressid } : {}),
+              ...(tc.statecode ? { statecode: String(tc.statecode), statename: "" } : {}),
+              ...(tc.gstno ? { gstno: tc.gstno } : {}),
+              ...(tc.pan ? { pan: tc.pan } : {}),
+            }));
+            setTrfSync(changes);
+          }
+        }
       }
+
+      setCustomerid(effCid);
+      setSelectedPo(loadedPo);
+      setSelectedInwards(loadedInwards);
 
       hydratedRef.current = true;
     } catch {
@@ -546,7 +581,7 @@ export default function EditTestingInvoice() {
       const d = res.data?.data ?? res.data ?? {};
       setInwardOptions(Array.isArray(d.inwards) ? d.inwards : []);
       if (d.statecode || d.gstno) {
-        setBillingInfo((prev) => ({ ...(prev ?? {}), statecode: d.statecode ?? "", gstno: d.gstno ?? "" }));
+        setBillingInfo((prev) => ({ ...(prev ?? {}), statecode: d.statecode ?? "", gstno: d.gstno ?? "", ...(d.pan ? { pan: d.pan } : {}) }));
       }
     } catch {
       toast.error("Failed to load inward entries");
@@ -799,6 +834,17 @@ export default function EditTestingInvoice() {
                 )}
             </div>
           </div>
+
+          {trfSync && (
+            <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+              <div className="font-semibold">The TRF&apos;s billing detail was changed after this invoice was made. Updated from the TRF - press Save to keep it on the invoice:</div>
+              <ul className="mt-1 list-disc pl-5">
+                {trfSync.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* ══ Billing info panel ══ */}
           {billingInfo && (
