@@ -54,7 +54,8 @@ export function TopCards({ data, month, onJump }) {
   });
   return (
     <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-5">
-      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm xl:col-span-3 dark:border-dark-500 dark:bg-dark-800">
+      <div className="space-y-4 xl:col-span-3">
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
         <table className="w-full text-sm">
           <thead>
             <tr className={TONE.head}>
@@ -83,6 +84,31 @@ export function TopCards({ data, month, onJump }) {
             ))}
           </tbody>
         </table>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className={TONE.head}>
+                <th className={th}>Summary of sections</th>
+                <th className={clsx(th, "text-right")}>Planned Total</th>
+                <th className={clsx(th, "text-right")}>Achieved</th>
+                <th className={clsx(th, "text-right")}>Achieved %</th>
+                <th className={clsx(th, "text-right")}>Gap</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sumRows.map(([x, label, v]) => (
+                <tr key={x} className="cursor-pointer border-t border-gray-100 hover:bg-primary-50 dark:border-dark-600 dark:hover:bg-dark-700" onClick={() => onJump(x)} title="Open this section">
+                  <td className={clsx(td, TONE.sub, "font-semibold text-primary-700 dark:text-primary-300")}>{label}</td>
+                  <td className={clsx(td, num)}>{inr(v.planned)}</td>
+                  <td className={clsx(td, num)}>{inr(v.achieved)}</td>
+                  <td className={clsx(td, num)}>{pctOf(v.achieved, v.planned)}</td>
+                  <td className={clsx(td, num)}>{inr((Number(v.planned) || 0) - (Number(v.achieved) || 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       <div className="space-y-4 xl:col-span-2">
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
@@ -104,30 +130,6 @@ export function TopCards({ data, month, onJump }) {
                 <tr key={l} className="border-t border-gray-100 dark:border-dark-600">
                   <td className={clsx(td, TONE.sub, "font-semibold")}>{l}</td>
                   <td className={clsx(td, num, "font-semibold")}>{v}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-500 dark:bg-dark-800">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className={TONE.head}>
-                <th className={th}>Summary of sections</th>
-                <th className={clsx(th, "text-right")}>Planned Total</th>
-                <th className={clsx(th, "text-right")}>Achieved</th>
-                <th className={clsx(th, "text-right")}>Achieved %</th>
-                <th className={clsx(th, "text-right")}>Gap</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sumRows.map(([x, label, v]) => (
-                <tr key={x} className="cursor-pointer border-t border-gray-100 hover:bg-primary-50 dark:border-dark-600 dark:hover:bg-dark-700" onClick={() => onJump(x)} title="Open this section">
-                  <td className={clsx(td, TONE.sub, "font-semibold text-primary-700 dark:text-primary-300")}>{label}</td>
-                  <td className={clsx(td, num)}>{inr(v.planned)}</td>
-                  <td className={clsx(td, num)}>{inr(v.achieved)}</td>
-                  <td className={clsx(td, num)}>{pctOf(v.achieved, v.planned)}</td>
-                  <td className={clsx(td, num)}>{inr((Number(v.planned) || 0) - (Number(v.achieved) || 0))}</td>
                 </tr>
               ))}
             </tbody>
@@ -191,7 +193,7 @@ function Toolbar({ q, setQ, filter, setFilter, filters, sort, setSort, sorts, sh
   );
 }
 
-function NumInput({ value, onCommit, disabled, className }) {
+function NumInput({ value, onCommit, disabled, className, "aria-label": ariaLabel }) {
   const [v, setV] = useState(Number(value) ? String(Number(value)) : "");
   useEffect(() => setV(Number(value) ? String(Number(value)) : ""), [value]);
   return (
@@ -199,6 +201,7 @@ function NumInput({ value, onCommit, disabled, className }) {
       type="number"
       min="0"
       placeholder="0"
+      aria-label={ariaLabel}
       disabled={disabled}
       value={v}
       onChange={(e) => setV(e.target.value)}
@@ -209,14 +212,31 @@ function NumInput({ value, onCommit, disabled, className }) {
   );
 }
 
+function TextCell({ value, onCommit, className }) {
+  const [v, setV] = useState(value || "");
+  useEffect(() => setV(value || ""), [value]);
+  return <input value={v} maxLength={500} placeholder="Remarks" onChange={(e) => setV(e.target.value)} onBlur={() => v !== (value || "") && onCommit(v)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className={className} />;
+}
+
 // ---------------------------------------------------------------------------------------------- B / C / D / E / Other
-export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onEditRow, onAdd, onFill, busy, lists }) {
+export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onSaveRow, onCreate, arcList, onAdd, onFill, busy, lists }) {
   const cfg = SHEET_SECTIONS[letter];
   const blueKey = cfg.blueKey;
   const showYtd = letter !== "E";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState(letter === "B" || letter === "C" ? "due" : blueKey ? "blue" : "name");
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState({ name: "", contact: "", testing: "", calibration: "", environment: "", status: "", arc: "No ARC", remarks: "" });
+  const draftTotal = VERT.reduce((t, [k]) => t + (Number(draft[k]) || 0), 0);
+  const createRow = async () => {
+    if (!draft.name.trim()) return;
+    const ok = await onCreate({ customer_name: draft.name.trim(), contact_person: draft.contact, item_status: draft.status, arc_status: draft.arc, remarks: draft.remarks, planned_split: Object.fromEntries(VERT.map(([k]) => [k, Number(draft[k]) || 0])) });
+    if (ok) {
+      setAdding(false);
+      setDraft({ name: "", contact: "", testing: "", calibration: "", environment: "", status: "", arc: "No ARC", remarks: "" });
+    }
+  };
   const blueOf = (r) => (blueKey ? vsum(r.hist?.[blueKey]) : 0);
   const ytdOf = (r) => vsum(r.hist?.ytd);
   const list = useMemo(() => {
@@ -309,7 +329,9 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
     ...(showYtd ? [["ytd", "YTD (high first)"]] : []),
     ["actual", "Actual (high first)"],
   ];
-  const ncols = 6 + (letter === "B" || letter === "C" ? 1 : 0) + (blueKey ? 1 : 0) + (showYtd ? 1 : 0) + (letter === "E" ? 1 : 0) + (edit ? 1 : 0);
+  const ncols = 9 + (letter === "B" || letter === "C" ? 1 : 0) + (blueKey ? 1 : 0) + (showYtd ? 1 : 0) + (letter === "E" ? 1 : 0);
+  const inpTxt = "h-7 w-full min-w-[110px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
+  const selCls = "h-7 rounded border border-gray-300 bg-white px-1 text-xs dark:border-dark-500 dark:bg-dark-800";
 
   return (
     <SectionCard
@@ -328,7 +350,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                 {blueKey ? `Fill empty plans with ${cfg.blueLabel.toLowerCase()} values` : "Fill"}
               </button>
             )}
-            <button onClick={onAdd} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
+            <button onClick={letter === "E" ? () => setAdding(true) : onAdd} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
               + Add row
             </button>
           </>
@@ -345,16 +367,61 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
               {(letter === "B" || letter === "C") && <th className={th}>Due date</th>}
               {letter === "E" && <th className={th}>ARC status</th>}
               <th className={th}>Status</th>
-              <th className={clsx(th, "text-right")}>Plan</th>
+              {VERT.map(([k, l]) => (
+                <th key={k} className={clsx(th, "text-right")}>
+                  {l}
+                </th>
+              ))}
+              <th className={clsx(th, "text-right")}>Plan (total)</th>
               {blueKey && <th className={clsx(th, "text-right")}>{cfg.blueLabel}</th>}
               {showYtd && <th className={clsx(th, "text-right")}>YTD</th>}
               <th className={clsx(th, "text-right")}>Actual this month</th>
               <th className={th}>Remarks</th>
-              {edit && <th className={th} />}
             </tr>
           </thead>
           <tbody>
-            {list.length === 0 ? (
+            {adding && letter === "E" && (
+              <tr className="border-t border-gray-100 bg-amber-50/60 dark:border-dark-600">
+                <td className={td} />
+                <td className={td}>
+                  <input autoFocus placeholder="Customer / prospect name" className={inpTxt} value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
+                  <input placeholder="Contact person / phone" className={clsx(inpTxt, "mt-1")} value={draft.contact} onChange={(e) => setDraft((d) => ({ ...d, contact: e.target.value }))} />
+                </td>
+                <td className={td}>
+                  <select className={selCls} value={draft.arc} onChange={(e) => setDraft((d) => ({ ...d, arc: e.target.value }))}>
+                    {(arcList || ["No ARC"]).map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className={td}>
+                  <select className={selCls} value={draft.status || statusList[0] || ""} onChange={(e) => setDraft((d) => ({ ...d, status: e.target.value }))}>
+                    {statusList.map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                </td>
+                {VERT.map(([k, l]) => (
+                  <td key={k} className={clsx(td, num, TONE.yellow)}>
+                    <input type="number" min="0" placeholder="0" aria-label={`Plan ${l}`} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} className="h-7 w-24 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800" />
+                  </td>
+                ))}
+                <td className={clsx(td, num, TONE.yellow, "font-semibold")}>{inr(draftTotal)}</td>
+                <td className={td} />
+                <td className={td}>
+                  <input placeholder="Remarks" className={inpTxt} value={draft.remarks} onChange={(e) => setDraft((d) => ({ ...d, remarks: e.target.value }))} />
+                  <div className="mt-1 flex gap-2">
+                    <button onClick={createRow} disabled={!draft.name.trim()} className="rounded bg-primary-600 px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-40">
+                      Save
+                    </button>
+                    <button onClick={() => setAdding(false)} className="rounded border border-gray-300 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                      Cancel
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            )}
+            {list.length === 0 && !adding ? (
               <tr>
                 <td colSpan={ncols} className="px-3 py-4 text-center text-gray-400">
                   {rows.length ? "No customer matches the search / filter." : "No rows yet."}
@@ -376,8 +443,39 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                         {r.contact_person ? <div className="text-[10px] text-gray-400">{r.contact_person}</div> : null}
                       </td>
                       {(letter === "B" || letter === "C") && <td className={clsx(td, "whitespace-nowrap")}>{r.next_due_date ? dayjs(r.next_due_date).format("DD/MM/YYYY") : ""}</td>}
-                      {letter === "E" && <td className={td}>{r.arc_status || ""}</td>}
-                      <td className={td}>{r.item_status}</td>
+                      {letter === "E" && (
+                        <td className={td}>
+                          {edit ? (
+                            <select className={selCls} value={r.arc_status || "No ARC"} onChange={(e) => onSaveRow(r, { arc_status: e.target.value })}>
+                              {(arcList || ["No ARC"]).map((o) => (
+                                <option key={o}>{o}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            r.arc_status || ""
+                          )}
+                        </td>
+                      )}
+                      <td className={td}>
+                        {edit ? (
+                          <select className={selCls} value={r.item_status || ""} onChange={(e) => onSaveRow(r, { item_status: e.target.value })}>
+                            {[...new Set([...(r.item_status ? [r.item_status] : []), ...statusList])].map((o) => (
+                              <option key={o}>{o}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          r.item_status
+                        )}
+                      </td>
+                      {VERT.map(([k, l]) => (
+                        <td key={k} className={clsx(td, num, TONE.yellow)}>
+                          {edit ? (
+                            <NumInput aria-label={`Plan ${l}`} value={p?.[k]} onCommit={(v) => onSaveSplit(r, { ...Object.fromEntries(VERT.map(([kk]) => [kk, Number(p?.[kk]) || 0])), [k]: v })} />
+                          ) : (
+                            inrBlank(p?.[k])
+                          )}
+                        </td>
+                      ))}
                       <td className={clsx(td, num, TONE.yellow, "font-semibold")}>
                         {inrBlank(r.amount)}
                         {Number(r.amount) > 0 && !p && <span className="ml-1 rounded bg-white px-1 text-[9px] font-normal text-gray-500">total only</span>}
@@ -388,22 +486,15 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                         {inrBlank(r.actual)}
                         {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
                       </td>
-                      <td className={clsx(td, "max-w-[220px] truncate text-gray-600")} title={r.remarks || ""}>
-                        {r.remarks}
+                      <td className={clsx(td, "min-w-[140px] text-gray-600")} title={r.remarks || ""}>
+                        {edit ? <TextCell value={r.remarks} onCommit={(v) => onSaveRow(r, { remarks: v })} className={inpTxt} /> : r.remarks}
                       </td>
-                      {edit && (
-                        <td className={clsx(td, "whitespace-nowrap text-right")}>
-                          <button onClick={() => onEditRow(r)} className="font-semibold text-primary-600 hover:underline">
-                            Edit
-                          </button>
-                        </td>
-                      )}
                     </tr>
                     {isOpen && (
                       <tr className="bg-primary-50/40 dark:bg-dark-700/60">
                         <td />
                         <td colSpan={ncols - 1} className="px-2 py-2">
-                          <Breakdown r={r} letter={letter} edit={edit} onSave={(split) => onSaveSplit(r, split)} />
+                          <Breakdown r={r} letter={letter} edit={edit} noPlan onSave={(split) => onSaveSplit(r, split)} />
                         </td>
                       </tr>
                     )}
@@ -419,7 +510,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
 }
 
 // per customer: Plan (typed, yellow) / Last year or Last month (blue) / YTD (green) / Actual this month (blue), by vertical
-function Breakdown({ r, letter, edit, onSave }) {
+function Breakdown({ r, letter, edit, onSave, noPlan }) {
   const cfg = SHEET_SECTIONS[letter];
   const p = plannedOf(r) || {};
   const init = () => Object.fromEntries(VERT.map(([k]) => [k, Number(p[k]) > 0 ? String(Number(p[k])) : ""]));
@@ -458,7 +549,7 @@ function Breakdown({ r, letter, edit, onSave }) {
           </tr>
         </thead>
         <tbody>
-          <tr>
+          <tr className={noPlan ? "hidden" : undefined}>
             <td className={clsx(td, "font-semibold")}>Plan (type here)</td>
             {VERT.map(([k, l]) => (
               <td key={k} className={clsx(td, num, TONE.yellow)}>
@@ -517,7 +608,9 @@ function Breakdown({ r, letter, edit, onSave }) {
 }
 
 // ---------------------------------------------------------------------------------------------- F: payment
-export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onEditRow, onAdd, onFill, busy }) {
+export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onSaveSplit, onSaveRow, statusList, onAdd, onFill, busy }) {
+  const inpTxt = "h-7 w-full min-w-[110px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
+  const selCls = "h-7 rounded border border-gray-300 bg-white px-1 text-xs dark:border-dark-500 dark:bg-dark-800";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("out");
@@ -631,18 +724,24 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
               <th className={clsx(th, "text-right")}>Total outstanding</th>
               <th className={th}>Pending since (invoice date)</th>
               <th className={clsx(th, "text-right")}>Age in days</th>
-              <th className={clsx(th, "text-right")}>Plan to collect</th>
+              {VERT.map(([k, l]) => (
+                <th key={k} className={clsx(th, "text-right")}>
+                  Plan: {l}
+                </th>
+              ))}
+              <th className={clsx(th, "text-right")}>Plan to collect (total)</th>
               <th className={clsx(th, "text-right")}>Achieved</th>
+              <th className={clsx(th, "text-right")}>Balance after collection</th>
+              <th className={clsx(th, "text-right")}>Still to achieve vs plan</th>
               <th className={th}>Status</th>
               <th className={th}>Invoice nos</th>
               <th className={th}>Remarks</th>
-              {edit && <th className={th} />}
             </tr>
           </thead>
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-4 text-center text-gray-400">
+                <td colSpan={15} className="px-3 py-4 text-center text-gray-400">
                   {rows.length ? "No customer matches the search / filter." : "No rows yet."}
                 </td>
               </tr>
@@ -656,10 +755,19 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                   <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inr(out(r))}</td>
                   <td className={clsx(td, "whitespace-nowrap", TONE.blue)}>{r.pending_since ? dayjs(r.pending_since).format("DD/MM/YYYY") : ""}</td>
                   <td className={clsx(td, num, TONE.blue, Number(r.age_days) > 90 && "font-semibold text-red-600")}>{r.age_days ?? ""}</td>
+                  {VERT.map(([k, l]) => (
+                    <td key={k} className={clsx(td, num, TONE.yellow)}>
+                      {edit ? (
+                        <NumInput aria-label={`Plan to collect ${l}`} value={plannedOf(r)?.[k]} onCommit={(v) => onSaveSplit(r, { ...Object.fromEntries(VERT.map(([kk]) => [kk, Number(plannedOf(r)?.[kk]) || 0])), [k]: v })} />
+                      ) : (
+                        inrBlank(plannedOf(r)?.[k])
+                      )}
+                    </td>
+                  ))}
                   <td className={clsx(td, num, TONE.yellow)}>
                     {edit ? (
                       <span className="inline-flex items-center gap-1">
-                        <NumInput value={r.amount} onCommit={(v) => onSaveAmount(r, v)} />
+                        <span className="font-semibold">{inrBlank(r.amount)}</span>
                         {out(r) > 0 && Number(r.amount) !== out(r) && (
                           <button type="button" title="Plan to collect the full outstanding" onClick={() => onSaveAmount(r, out(r))} className="rounded bg-gray-100 px-1 py-0.5 text-[10px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600">
                             Full
@@ -674,20 +782,25 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                     {inrBlank(r.actual)}
                     {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
                   </td>
-                  <td className={td}>{r.item_status}</td>
+                  <td className={clsx(td, num, TONE.blue)}>{inr(Math.max(0, out(r) - (Number(r.actual) || 0)))}</td>
+                  <td className={clsx(td, num, TONE.blue)}>{Number(r.amount) > 0 ? inr(Math.max(0, (Number(r.amount) || 0) - (Number(r.actual) || 0))) : ""}</td>
+                  <td className={td}>
+                    {edit ? (
+                      <select className={selCls} value={r.item_status || ""} onChange={(e) => onSaveRow(r, { item_status: e.target.value })}>
+                        {[...new Set([...(r.item_status ? [r.item_status] : []), ...(statusList || [])])].map((o) => (
+                          <option key={o}>{o}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      r.item_status
+                    )}
+                  </td>
                   <td className={clsx(td, "max-w-[160px] truncate")} title={r.invoice_no || ""}>
                     {r.invoice_no}
                   </td>
-                  <td className={clsx(td, "max-w-[200px] truncate text-gray-600")} title={r.remarks || ""}>
-                    {r.remarks}
+                  <td className={clsx(td, "min-w-[140px] text-gray-600")} title={r.remarks || ""}>
+                    {edit ? <TextCell value={r.remarks} onCommit={(v) => onSaveRow(r, { remarks: v })} className={inpTxt} /> : r.remarks}
                   </td>
-                  {edit && (
-                    <td className={clsx(td, "whitespace-nowrap text-right")}>
-                      <button onClick={() => onEditRow(r)} className="font-semibold text-primary-600 hover:underline">
-                        Edit
-                      </button>
-                    </td>
-                  )}
                 </tr>
               ))
             )}

@@ -5,15 +5,13 @@ import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
-import Suggestions from "./Suggestions";
-import { TopCards, CustSection, PaymentSection, DailyLog, SectionCard } from "./sheetParts";
+import { TopCards, CustSection, PaymentSection } from "./sheetParts";
 import { sheetTitles, vsum, VERT } from "./sheetUtils";
 import { downloadSheetExcel } from "./sheetXlsx";
 
 // Sales Target & Planning - Step 2 (2026-11-30): My Monthly Plan, same 6 sections as management's Excel "Monthly Plan".
 // The salesperson edits his own plan; management (perm 500) can open any salesperson's plan read-only.
 const inr = (v) => `₹${Math.round(Number(v) || 0).toLocaleString("en-IN")}`;
-const pct = (v) => (v === null || v === undefined ? "" : `${v}%`);
 // history: "200000" and "200000.00" are the same value; null and "" are the same
 const sameValue = (a, b) => {
   const x = a ?? "";
@@ -247,15 +245,6 @@ export default function MyPlan() {
     }
   };
 
-  const showLog = async () => {
-    try {
-      const res = await axios.get("/sales-target/my-plan/log", { params: { month, ...(bdId ? { bd_id: bdId } : {}) } });
-      setLog(res.data?.data || []);
-    } catch (e) {
-      toast.error(e?.response?.data?.message || "Could not load the history");
-    }
-  };
-
   // save one row with a change (keeps every other field of the row as it is)
   const saveRow = async (r, changes, quiet) => {
     const res = await axios.post("/sales-target/my-plan/item", { ...r, ...changes, id: r.id, month });
@@ -308,21 +297,30 @@ export default function MyPlan() {
       toast.error(err.message);
     }
   };
-  const refreshFetched = async () => {
+  // 2026-12-01: rows are typed directly in the table (status / remarks / vertical plan) - no Edit popup
+  const saveRowField = async (r, changes) => {
     try {
-      setBusy(true);
-      const res = await axios.post("/sales-target/my-plan/prefill", { month });
-      if (res.data?.status) {
-        toast.success(res.data.message);
-        load();
-      } else toast.error(res.data?.message || "Could not fetch rows");
-    } catch (e) {
-      toast.error(e?.response?.data?.message || "Could not fetch rows");
-    } finally {
-      setBusy(false);
+      await saveRow(r, changes);
+      load();
+    } catch (err) {
+      toast.error(err.message);
     }
   };
-
+  const createInline = async (fields) => {
+    try {
+      const res = await axios.post("/sales-target/my-plan/item", { section: "new", month, ...fields });
+      if (!res.data?.status) {
+        toast.error(res.data?.message || "Could not save");
+        return false;
+      }
+      toast.success("Saved");
+      load();
+      return true;
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Could not save");
+      return false;
+    }
+  };
   const exportExcel = async () => {
     if (!data) return;
     try {
@@ -333,7 +331,6 @@ export default function MyPlan() {
   };
 
   const th = "px-3 py-2 text-left";
-  const td = "px-3 py-1.5";
   const inputCls = "h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-dark-500 dark:bg-dark-800";
   const head = "bg-gray-200 text-xs font-semibold uppercase text-gray-800 dark:bg-dark-800 dark:text-dark-100";
 
@@ -370,20 +367,12 @@ export default function MyPlan() {
               <input type="month" className={clsx(inputCls, "mt-1 block")} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
             </label>
             {edit && (
-              <button onClick={refreshFetched} disabled={busy} title="Add newly due calibrations, ledger outstanding and last month's billing customers (rows you removed are not brought back)" className="h-9 rounded-lg border border-sky-400 bg-sky-50 px-4 text-sm font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50">
-                Refresh fetched rows
-              </button>
-            )}
-            {edit && (
               <button onClick={submit} className="h-9 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
                 {data?.submitted_on ? "Submit again" : "Submit plan"}
               </button>
             )}
             <button onClick={exportExcel} disabled={!data} className="h-9 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
               Download Excel
-            </button>
-            <button onClick={showLog} disabled={!data} className="h-9 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-dark-500 dark:text-dark-100">
-              Change history
             </button>
           </div>
         </div>
@@ -415,19 +404,11 @@ export default function MyPlan() {
                 </div>
               );
             })()}
-            <Suggestions month={month} bdId={bdId} canEdit={edit} refreshKey={data.items ? Object.values(data.items).flat().length : 0} onAdd={(section, prefill) => openForm(section, null, prefill)} />
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-              <span className="font-semibold text-gray-600 dark:text-dark-200">Legend</span>
-              <span className="rounded bg-[#DDEBF7] px-2 py-0.5 text-gray-800">Blue = from LIMS</span>
-              <span className="rounded bg-[#E2EFDA] px-2 py-0.5 text-gray-800">Green = YTD from LIMS (1 Apr to date)</span>
-              <span className="rounded bg-[#FFF2CC] px-2 py-0.5 text-gray-800">Yellow = type here</span>
-              <span className="text-gray-500">As on {data.sheet?.as_on ? dayjs(data.sheet.as_on).format("DD/MM/YYYY") : dayjs().format("DD/MM/YYYY")} - press + to open a section or a customer</span>
-            </div>
             <TopCards data={data} month={month} onJump={jumpTo} />
             {(() => {
               const T = sheetTitles(month);
               const rep5 = data.items.repeat || [];
-              const common = { edit, openRow, setOpenRow, busy, lists, onSaveSplit: saveSplit, onEditRow: (r) => openForm(r.section, r) };
+              const common = { edit, openRow, setOpenRow, busy, lists, onSaveSplit: saveSplit, onSaveRow: saveRowField, onCreate: createInline, arcList: data?.lists?.arc_status };
               const groups = [
                 ["B", rep5.filter((r) => r.sheet === "B"), "repeat"],
                 ["C", rep5.filter((r) => r.sheet !== "B"), "repeat"],
@@ -457,43 +438,12 @@ export default function MyPlan() {
                     open={!!openSec.F}
                     onToggle={() => toggleSec("F")}
                     onSaveAmount={saveAmount}
-                    onEditRow={(r) => openForm("payment", r)}
+                    onSaveSplit={saveSplit}
+                    onSaveRow={saveRowField}
+                    statusList={lists.payment}
                     onAdd={() => openForm("payment")}
                     onFill={fillPay}
                   />
-                  {((data.items.sales || []).length > 0 || edit) && (
-                    <CustSection letter="O" title={T.O} rows={data.items.sales || []} open={!!openSec.O} onToggle={() => toggleSec("O")} onAdd={() => openForm("sales")} onFill={null} {...common} />
-                  )}
-                  <SectionCard
-                    id="sheet-sec-ACT"
-                    title="Activity targets (Nos) - kept from the earlier plan"
-                    count={data.activities.length}
-                    open={!!openSec.ACT}
-                    onToggle={() => toggleSec("ACT")}
-                    note="contacted = Contacted On in B / C; approached / added / ARC = rows in E"
-                  >
-                    <table className="w-full text-sm">
-                      <thead className={head}>
-                        <tr>
-                          <th className={th}>Activity</th>
-                          <th className={clsx(th, "text-right")}>Target</th>
-                          <th className={clsx(th, "text-right")}>Achieved</th>
-                          <th className={clsx(th, "text-right")}>Achieved %</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.activities.map((ac) => (
-                          <tr key={ac.key} className="border-t border-gray-100 dark:border-dark-600">
-                            <td className={td}>{ac.label}</td>
-                            <td className={clsx(td, "text-right")}>{data.has_target ? ac.target : "-"}</td>
-                            <td className={clsx(td, "text-right font-semibold")}>{ac.achieved}</td>
-                            <td className={clsx(td, "text-right")}>{pct(ac.percent) || "-"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </SectionCard>
-                  <DailyLog daily={data.sheet?.daily} open={!!openSec.LOG} onToggle={() => toggleSec("LOG")} />
                 </>
               );
             })()}
