@@ -34,7 +34,7 @@ const INITIAL_FORM = {
   specification: "",
   conformity: "",
   unitcost: 0,
-  total: 0,
+  total: "",
 };
 
 // ─── Shared class strings ─────────────────────────────────────────────────────
@@ -277,7 +277,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
           ...item,
           package_type: derivedPkgType,
           unitcost: price,
-          total: price,
+          total: "", // Total Price must be typed by the user (blank by default)
         });
 
       } catch {
@@ -331,7 +331,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
     // User changed product → reset downstream
     if (isUserChange) {
       setGrades([]); setSizes([]); setPackages([]);
-      setForm((prev) => ({ ...prev, grade: "", size: "", package: "", package_type: "", unitcost: 0, total: 0 }));
+      setForm((prev) => ({ ...prev, grade: "", size: "", package: "", package_type: "", unitcost: 0, total: "" }));
       clearPkgDetails();
       prevProduct.current = pid;
     }
@@ -356,7 +356,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
     if (!pid || !type) {
       if (prevPkgType.current && !type) {
         setPackages([]);
-        setForm((prev) => ({ ...prev, package: "", unitcost: 0, total: 0 }));
+        setForm((prev) => ({ ...prev, package: "", unitcost: 0, total: "" }));
         clearPkgDetails();
       }
       prevPkgType.current = type;
@@ -368,7 +368,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
 
     // User-driven change → reset package
     if (!prefillDone.current) {
-      setForm((prev) => ({ ...prev, package: "", unitcost: 0, total: 0 }));
+      setForm((prev) => ({ ...prev, package: "", unitcost: 0, total: "" }));
       clearPkgDetails();
     }
     prefillDone.current = false;
@@ -394,7 +394,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
 
     const cached = packages.find((p) => String(p.id) === String(pkgId));
     if (cached?.rate !== undefined)
-      setForm((prev) => ({ ...prev, unitcost: cached.rate, total: cached.rate }));
+      setForm((prev) => ({ ...prev, unitcost: cached.rate }));
 
     const load = async () => {
       setLoadingPkgDetails(true);
@@ -407,11 +407,10 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
         const qtys = toArray(qtyRes.data, "data");
         const priceData = priceRes.data?.data ?? {};
         const price = priceData.unitcost ?? cached?.rate ?? 0;
-        const total = priceData.total ?? price;
         const params = toArray(paramRes.data, "parameters");
         setQuantities(qtys);
         setReceived(qtys.map(() => ""));
-        setForm((prev) => ({ ...prev, unitcost: price, total }));
+        setForm((prev) => ({ ...prev, unitcost: price }));
         setParameters(params);
         setSelectedParams(params.map((p) => p.id));
 
@@ -460,6 +459,11 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
     ];
     const errs = {};
     required.forEach((f) => { if (!form[f] && form[f] !== 0) errs[f] = "This is a required field"; });
+
+    // Total Price is compulsory and must be typed by the user (no auto-fill)
+    if (form.total === "" || form.total === null || form.total === undefined || isNaN(Number(form.total))) {
+      errs.total = "Total Price is required";
+    }
 
     // Validate received quantities - at least one must be > 0
     const totalReceived = received.reduce((sum, v) => sum + (Number(v) || 0), 0);
@@ -903,11 +907,9 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
                 value={form.unitcost ?? ""}
                 onChange={(e) => {
                   const val = e.target.value;
-                  const numVal = parseFloat(val) || 0;
                   setForm((prev) => ({
                     ...prev,
                     unitcost: val,
-                    total: numVal,
                   }));
                 }}
                 className="w-full border border-green-300 dark:border-green-700 rounded-lg px-3 py-2 text-sm font-bold text-green-800 dark:text-green-200 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -916,7 +918,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
             </div>
             <div>
               <label className="block text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide mb-1">
-                Total Price (₹)
+                Total Price (₹) <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
@@ -930,10 +932,12 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
                     ...prev,
                     total: val,
                   }));
+                  setErrors((prev) => ({ ...prev, total: "" }));
                 }}
                 className="w-full border border-green-300 dark:border-green-700 rounded-lg px-3 py-2 text-sm font-bold text-green-800 dark:text-green-200 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
-                placeholder="Total"
+                placeholder="Enter total price"
               />
+              {errors.total && <p className={errCls}>{errors.total}</p>}
             </div>
           </div>
         </div>

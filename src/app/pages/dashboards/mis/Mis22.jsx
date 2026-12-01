@@ -1191,6 +1191,13 @@ const searchText = (r) => {
     parts.push(m.subject, m.po, m.sent_by, (m.to || []).join(" "), (m.cc || []).join(" "), (m.bcc || []).join(" "));
     (m.items || []).forEach((it) => parts.push(it.no, it.name, it.serial, it.file));
   });
+  // 2026-12-01 (Rutuja): name search in Master Search - also match every other text field of the row that
+  // contains letters (chemist, reviewed / authorised / allotted by, material, contact names ...). Pure-number
+  // values (ids) and links are skipped so number searches don't get false hits; the explicit list above stays.
+  Object.entries(r || {}).forEach(([k, v]) => {
+    if (typeof v !== "string" || k.startsWith("_") || k.endsWith("_url") || !/[a-z]/i.test(v)) return;
+    parts.push(v);
+  });
   return parts.filter((x) => x !== null && x !== undefined && x !== "").join(" ").toLowerCase();
 };
 
