@@ -152,6 +152,22 @@ function CustomerPicker({ value, customerId, onChange }) {
   );
 }
 
+// Section F status is automatic: Received (collected >= outstanding), Partly received, Delayed (month over, plan set, not received), else Pending
+const withPayStatus = (d, month) => {
+  if (!d?.items?.payment) return d;
+  const ended = dayjs().isAfter(dayjs(`${month}-01`).endOf("month"));
+  const payment = d.items.payment.map((r) => {
+    const out = Number(r.ref_amount) || 0;
+    const got = Number(r.actual) || 0;
+    let st = "Pending";
+    if (out > 0 && got >= out - 1) st = "Received";
+    else if (got > 0) st = "Partly received";
+    else if (ended && Number(r.amount) > 0) st = "Delayed";
+    return { ...r, item_status: st };
+  });
+  return { ...d, items: { ...d.items, payment } };
+};
+
 export default function MyPlan() {
   const [params] = useSearchParams();
   const [month, setMonth] = useState(params.get("month") || dayjs().format("YYYY-MM"));
@@ -189,7 +205,7 @@ export default function MyPlan() {
     try {
       setLoading(true);
       const res = await axios.get("/sales-target/my-plan", { params: { month, ...(bdId ? { bd_id: bdId } : {}) } });
-      setData(res.data);
+      setData(withPayStatus(res.data, month));
     } catch (e) {
       toast.error(e?.response?.data?.message || "Failed to load the plan");
       setData(null);
@@ -438,9 +454,7 @@ export default function MyPlan() {
                     open={!!openSec.F}
                     onToggle={() => toggleSec("F")}
                     onSaveAmount={saveAmount}
-                    onSaveSplit={saveSplit}
                     onSaveRow={saveRowField}
-                    statusList={lists.payment}
                     onAdd={() => openForm("payment")}
                     onFill={fillPay}
                   />

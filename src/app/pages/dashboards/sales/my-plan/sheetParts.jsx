@@ -605,9 +605,8 @@ function Breakdown({ r, letter, edit, onSave, noPlan }) {
 }
 
 // ---------------------------------------------------------------------------------------------- F: payment
-export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onSaveSplit, onSaveRow, statusList, onAdd, onFill, busy }) {
+export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onSaveRow, onAdd, onFill, busy }) {
   const inpTxt = "h-7 w-full min-w-[110px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
-  const selCls = "h-7 rounded border border-gray-300 bg-white px-1 text-xs dark:border-dark-500 dark:bg-dark-800";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("out");
@@ -721,15 +720,9 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
               <th className={clsx(th, "text-right")}>Total outstanding</th>
               <th className={th}>Pending since (invoice date)</th>
               <th className={clsx(th, "text-right")}>Age in days</th>
-              {VERT.map(([k, l]) => (
-                <th key={k} className={clsx(th, "text-right")}>
-                  Plan: {l}
-                </th>
-              ))}
-              <th className={clsx(th, "text-right")}>Plan to collect (total)</th>
+              <th className={clsx(th, "text-right")}>Plan to collect</th>
               <th className={clsx(th, "text-right")}>Achieved</th>
               <th className={clsx(th, "text-right")}>Balance after collection</th>
-              <th className={clsx(th, "text-right")}>Still to achieve vs plan</th>
               <th className={th}>Status</th>
               <th className={th}>Invoice nos</th>
               <th className={th}>Remarks</th>
@@ -738,7 +731,7 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={15} className="px-3 py-4 text-center text-gray-400">
+                <td colSpan={10} className="px-3 py-4 text-center text-gray-400">
                   {rows.length ? "No customer matches the search / filter." : "No rows yet."}
                 </td>
               </tr>
@@ -752,19 +745,10 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                   <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inr(out(r))}</td>
                   <td className={clsx(td, "whitespace-nowrap", TONE.blue)}>{r.pending_since ? dayjs(r.pending_since).format("DD/MM/YYYY") : ""}</td>
                   <td className={clsx(td, num, TONE.blue, Number(r.age_days) > 90 && "font-semibold text-red-600")}>{r.age_days ?? ""}</td>
-                  {VERT.map(([k, l]) => (
-                    <td key={k} className={clsx(td, num, TONE.yellow)}>
-                      {edit ? (
-                        <NumInput aria-label={`Plan to collect ${l}`} value={plannedOf(r)?.[k]} onCommit={(v) => onSaveSplit(r, { ...Object.fromEntries(VERT.map(([kk]) => [kk, Number(plannedOf(r)?.[kk]) || 0])), [k]: v })} />
-                      ) : (
-                        inrBlank(plannedOf(r)?.[k])
-                      )}
-                    </td>
-                  ))}
                   <td className={clsx(td, num, TONE.yellow)}>
                     {edit ? (
                       <span className="inline-flex items-center gap-1">
-                        <span className="font-semibold">{inrBlank(r.amount)}</span>
+                        <NumInput aria-label="Plan to collect" value={r.amount} onCommit={(v) => onSaveAmount(r, v)} />
                         {out(r) > 0 && Number(r.amount) !== out(r) && (
                           <button type="button" title="Plan to collect the full outstanding" onClick={() => onSaveAmount(r, out(r))} className="rounded bg-gray-100 px-1 py-0.5 text-[10px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600">
                             Full
@@ -780,17 +764,8 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                     {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
                   </td>
                   <td className={clsx(td, num, TONE.blue)}>{inr(Math.max(0, out(r) - (Number(r.actual) || 0)))}</td>
-                  <td className={clsx(td, num, TONE.blue)}>{Number(r.amount) > 0 ? inr(Math.max(0, (Number(r.amount) || 0) - (Number(r.actual) || 0))) : ""}</td>
-                  <td className={td}>
-                    {edit ? (
-                      <select className={selCls} value={r.item_status || ""} onChange={(e) => onSaveRow(r, { item_status: e.target.value })}>
-                        {[...new Set([...(r.item_status ? [r.item_status] : []), ...(statusList || [])])].map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      r.item_status
-                    )}
+                  <td className={clsx(td, "whitespace-nowrap font-semibold", TONE.blue)} title="Updates by itself from this month's collection">
+                    {r.item_status}
                   </td>
                   <td className={clsx(td, "max-w-[160px] truncate")} title={r.invoice_no || ""}>
                     {r.invoice_no}
