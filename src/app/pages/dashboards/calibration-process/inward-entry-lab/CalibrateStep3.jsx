@@ -12479,6 +12479,12 @@ const CalibrateStep3 = () => {
                           ];
                         });
 
+                        // 2026-12-01: unit of each row, shown as a small chip beside the numbers (display only: not part of the value / validation / save)
+                        const unitTypeUnits = unitTypeGroup.calibration_points.map((point) => ({
+                          calc: point?.nominal_values?.calculated_master?.unit || '',
+                          uuc: point?.nominal_values?.master?.unit || point?.observations?.find((o) => o?.unit)?.unit || '',
+                        }));
+
                         return (
                           <div key={groupIndex} className="mb-8">
                             <h3 className="text-lg font-medium text-gray-800 dark:text-white mb-3 bg-blue-50 dark:bg-blue-900 p-2 rounded">
@@ -12523,6 +12529,8 @@ const CalibrateStep3 = () => {
                                           const currentValue = tableInputValues[key] ?? (cell?.toString() || '');
 
                                           const isObs45Disabled = false; // Observation 4 and 5 are always editable for MM
+                                          // calculated master (col 3) = master unit; master value, observations, average, error (cols 4-11) = unit used in the CRF
+                                          const unitChip = colIndex === 3 ? unitTypeUnits[rowIndex]?.calc : colIndex >= 4 && colIndex <= 11 ? unitTypeUnits[rowIndex]?.uuc : '';
                                           const isDisabled =
                                             colIndex === 0 || // SR No
                                             colIndex === 1 || // Mode
@@ -12537,6 +12545,7 @@ const CalibrateStep3 = () => {
                                               key={colIndex}
                                               className="px-3 py-2 whitespace-nowrap text-sm border-r border-gray-200 dark:border-gray-600 last:border-r-0"
                                             >
+                                              <div className="flex items-center gap-1">
                                               <input
                                                 type="text"
                                                 className={`w-full px-2 py-1 border rounded text-sm focus:ring-1 focus:ring-blue-500 focus:border-transparent ${isObs45Disabled
@@ -12563,6 +12572,12 @@ const CalibrateStep3 = () => {
                                                 }}
                                                 disabled={isDisabled}
                                               />
+                                              {unitChip ? (
+                                                <span title={`Unit used: ${unitChip}`} className="shrink-0 select-none rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-900 dark:text-blue-200">
+                                                  {unitChip}
+                                                </span>
+                                              ) : null}
+                                              </div>
                                               {observationErrors[key] && (
                                                 <div className="text-red-500 text-xs mt-1">{observationErrors[key]}</div>
                                               )}
