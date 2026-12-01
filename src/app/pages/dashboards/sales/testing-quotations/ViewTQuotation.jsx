@@ -31,6 +31,10 @@ export default function ViewTQuotation() {
     const [items, setItems] = useState([]);
     const [customerInfo, setCustomerInfo] = useState(null);
     const [contactPerson, setContactPerson] = useState(null);
+
+    // 2026-12-01: Contact Details must show the contact person chosen on the quotation (customer-contact / enquiry),
+    // not the customer master's mobile / e-mail. Master text is only a last fallback (stored as "Mobile: 98...", so strip the label).
+    const cleanMobile = (v) => String(v || "").replace(/^\s*Mobile\s*:\s*/i, "").trim();
     const [statutoryDetails, setStatutoryDetails] = useState([]);
     const [addressInfo, setAddressInfo] = useState(null);
     const [digitalSignature, setDigitalSignature] = useState(null);
@@ -180,8 +184,8 @@ export default function ViewTQuotation() {
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Contact Details:</div>
-                                <div style={{ fontSize: 13 }}>Mobile: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonmobile : (customerInfo?.mobile || quote.concernpersonmobile)}</div>
-                                <div style={{ fontSize: 13 }}>Email: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonemail : (customerInfo?.email || quote.concernpersonemail)}</div>
+                                <div style={{ fontSize: 13 }}>Mobile: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonmobile : (cleanMobile(contactPerson?.mobile) || cleanMobile(quote.concernpersonmobile) || cleanMobile(customerInfo?.mobile))}</div>
+                                <div style={{ fontSize: 13 }}>Email: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonemail : (contactPerson?.email || quote.concernpersonemail || customerInfo?.email)}</div>
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Enquiry No:</div>
