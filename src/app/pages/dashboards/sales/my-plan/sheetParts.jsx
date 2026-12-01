@@ -210,7 +210,7 @@ function NumInput({ value, onCommit, disabled, className }) {
 }
 
 // ---------------------------------------------------------------------------------------------- B / C / D / E / Other
-export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onEditRow, onRemove, onAdd, onFill, busy, lists }) {
+export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onEditRow, onAdd, onFill, busy, lists }) {
   const cfg = SHEET_SECTIONS[letter];
   const blueKey = cfg.blueKey;
   const showYtd = letter !== "E";
@@ -393,11 +393,8 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                       </td>
                       {edit && (
                         <td className={clsx(td, "whitespace-nowrap text-right")}>
-                          <button onClick={() => onEditRow(r)} className="mr-2 font-semibold text-primary-600 hover:underline">
+                          <button onClick={() => onEditRow(r)} className="font-semibold text-primary-600 hover:underline">
                             Edit
-                          </button>
-                          <button onClick={() => onRemove(r)} className="font-semibold text-red-600 hover:underline">
-                            Remove
                           </button>
                         </td>
                       )}
@@ -520,7 +517,7 @@ function Breakdown({ r, letter, edit, onSave }) {
 }
 
 // ---------------------------------------------------------------------------------------------- F: payment
-export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onEditRow, onRemove, onAdd, onFill, busy }) {
+export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onEditRow, onAdd, onFill, busy }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("out");
@@ -686,11 +683,8 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                   </td>
                   {edit && (
                     <td className={clsx(td, "whitespace-nowrap text-right")}>
-                      <button onClick={() => onEditRow(r)} className="mr-2 font-semibold text-primary-600 hover:underline">
+                      <button onClick={() => onEditRow(r)} className="font-semibold text-primary-600 hover:underline">
                         Edit
-                      </button>
-                      <button onClick={() => onRemove(r)} className="font-semibold text-red-600 hover:underline">
-                        Remove
                       </button>
                     </td>
                   )}

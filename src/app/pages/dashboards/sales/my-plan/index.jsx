@@ -233,18 +233,7 @@ export default function MyPlan() {
     }
   };
 
-  const remove = async (row) => {
-    if (!window.confirm(`Remove "${row.customer_name}" from your plan?`)) return;
-    try {
-      const res = await axios.post("/sales-target/my-plan/item-delete", { id: row.id });
-      if (res.data?.status) {
-        toast.success("Row removed");
-        load();
-      } else toast.error(res.data?.message || "Could not remove");
-    } catch (e) {
-      toast.error(e?.response?.data?.message || "Could not remove");
-    }
-  };
+  // 2026-12-01: no Remove on the plan (management) - rows stay; status / remarks / plan are edited instead
 
   const submit = async () => {
     try {
@@ -438,7 +427,7 @@ export default function MyPlan() {
             {(() => {
               const T = sheetTitles(month);
               const rep5 = data.items.repeat || [];
-              const common = { edit, openRow, setOpenRow, busy, lists, onSaveSplit: saveSplit, onEditRow: (r) => openForm(r.section, r), onRemove: remove };
+              const common = { edit, openRow, setOpenRow, busy, lists, onSaveSplit: saveSplit, onEditRow: (r) => openForm(r.section, r) };
               const groups = [
                 ["B", rep5.filter((r) => r.sheet === "B"), "repeat"],
                 ["C", rep5.filter((r) => r.sheet !== "B"), "repeat"],
@@ -469,7 +458,6 @@ export default function MyPlan() {
                     onToggle={() => toggleSec("F")}
                     onSaveAmount={saveAmount}
                     onEditRow={(r) => openForm("payment", r)}
-                    onRemove={remove}
                     onAdd={() => openForm("payment")}
                     onFill={fillPay}
                   />
