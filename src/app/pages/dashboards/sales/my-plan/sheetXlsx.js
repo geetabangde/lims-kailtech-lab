@@ -116,15 +116,15 @@ export async function downloadSheetExcel(data, month) {
   add({ B: { v: "Generated from Kailtech LIMS - My Monthly Plan. Plan cells (yellow) are what the salesperson typed; blue / green cells come from LIMS.", s: { note: true } } });
   blank();
   // A1
-  add({ B: head("Sales – target vs planning"), C: head(""), D: head("Total"), E: head("Testing"), F: head("Calibration"), G: head("Environment"), H: head("Note") });
+  add({ B: head("Sales – target vs planning"), C: head(""), D: head("Total"), E: head("Testing"), F: head("Calibration"), G: head("Environment") });
   const vt = (k) => Number(sv.target?.[k]) || 0;
-  add({ B: lab("Target"), D: m(ms.target), E: vt("testing") ? m(vt("testing")) : { v: "" }, F: vt("calibration") ? m(vt("calibration")) : { v: "" }, G: vt("environment") ? m(vt("environment")) : { v: "" }, H: { v: "Vertical targets optional", s: { note: true } } });
-  add({ B: lab("Planned"), D: m(ms.planned), E: m(sv.planned?.testing), F: m(sv.planned?.calibration), G: m(sv.planned?.environment), H: { v: "Total of B + C + D + E", s: { note: true } } });
-  add({ B: lab("Achieved"), D: m(ms.achieved), E: m(sv.achieved?.testing), F: m(sv.achieved?.calibration), G: m(sv.achieved?.environment), H: { v: "From LIMS invoices", s: { note: true } } });
-  add({ B: lab("Achieved %"), D: pc(ms.achieved, ms.target), E: pc(sv.achieved?.testing, ms.achieved), F: pc(sv.achieved?.calibration, ms.achieved), G: pc(sv.achieved?.environment, ms.achieved), H: { v: "Verticals: share of achieved", s: { note: true } } });
+  add({ B: lab("Target"), D: m(ms.target), E: vt("testing") ? m(vt("testing")) : { v: "" }, F: vt("calibration") ? m(vt("calibration")) : { v: "" }, G: vt("environment") ? m(vt("environment")) : { v: "" } });
+  add({ B: lab("Planned"), D: m(ms.planned), E: m(sv.planned?.testing), F: m(sv.planned?.calibration), G: m(sv.planned?.environment) });
+  add({ B: lab("Achieved"), D: m(ms.achieved), E: m(sv.achieved?.testing), F: m(sv.achieved?.calibration), G: m(sv.achieved?.environment) });
+  add({ B: lab("Achieved %"), D: pc(ms.achieved, ms.target), E: pc(sv.achieved?.testing, ms.achieved), F: pc(sv.achieved?.calibration, ms.achieved), G: pc(sv.achieved?.environment, ms.achieved) });
   add({ B: lab("Gap: target – planned"), D: m(ms.target - ms.planned), E: vt("testing") ? m(vt("testing") - (sv.planned?.testing || 0)) : { v: "" }, F: vt("calibration") ? m(vt("calibration") - (sv.planned?.calibration || 0)) : { v: "" }, G: vt("environment") ? m(vt("environment") - (sv.planned?.environment || 0)) : { v: "" } });
   add({ B: lab("Gap: target – achieved"), D: m(ms.target - ms.achieved), E: vt("testing") ? m(vt("testing") - (sv.achieved?.testing || 0)) : { v: "" }, F: vt("calibration") ? m(vt("calibration") - (sv.achieved?.calibration || 0)) : { v: "" }, G: vt("environment") ? m(vt("environment") - (sv.achieved?.environment || 0)) : { v: "" } });
-  add({ B: lab("Unplanned billing"), D: m(s.unplanned), H: { v: "Achieved minus customers in B to E", s: { note: true } } });
+  add({ B: lab("Unplanned billing"), D: m(s.unplanned) });
   blank();
   // A2
   add({ B: head("Payment collection – target vs planning"), C: head(""), D: head("Total") });

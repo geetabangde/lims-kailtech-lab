@@ -35,16 +35,15 @@ export function TopCards({ data, month, onJump }) {
   const mp = data.money.payment;
   const sv = s.sales_v || { target: zeroV(), planned: zeroV(), achieved: zeroV() };
   const hasT = data.has_target;
-  const unsplit = Math.round((Number(ms.planned) || 0) - vsum(sv.planned));
   const vt = (k) => Number(sv.target?.[k]) || 0;
   const rowsA1 = [
-    ["Target", hasT ? inr(ms.target) : "no target", VERT.map(([k]) => (vt(k) ? inr(vt(k)) : "")), "Vertical targets optional"],
-    ["Planned", inr(ms.planned), VERT.map(([k]) => inr(sv.planned?.[k])), `Total of B + C + D + E${unsplit > 0 ? ` (${inr(unsplit)} not split by type)` : ""}`],
-    ["Achieved", inr(ms.achieved), VERT.map(([k]) => inr(sv.achieved?.[k])), "From LIMS invoices (before GST)"],
-    ["Achieved %", pctOf(ms.achieved, ms.target), VERT.map(([k]) => pctOf(sv.achieved?.[k], ms.achieved)), "Verticals: share of achieved"],
+    ["Target", hasT ? inr(ms.target) : "no target", VERT.map(([k]) => (vt(k) ? inr(vt(k)) : ""))],
+    ["Planned", inr(ms.planned), VERT.map(([k]) => inr(sv.planned?.[k])), ""],
+    ["Achieved", inr(ms.achieved), VERT.map(([k]) => inr(sv.achieved?.[k])), ""],
+    ["Achieved %", pctOf(ms.achieved, ms.target), VERT.map(([k]) => pctOf(sv.achieved?.[k], ms.achieved)), ""],
     ["Gap: target - planned", hasT ? inr(ms.target - ms.planned) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.planned?.[k]) || 0)) : "")), ""],
     ["Gap: target - achieved", hasT ? inr(ms.target - ms.achieved) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.achieved?.[k]) || 0)) : "")), ""],
-    ["Unplanned billing", inr(s.unplanned), ["", "", ""], "Achieved minus customers in B to E"],
+    ["Unplanned billing", inr(s.unplanned), ["", "", ""], ""],
   ];
   const T = sheetTitles(month);
   const sec = s.sections || {};
@@ -66,11 +65,10 @@ export function TopCards({ data, month, onJump }) {
                   {l}
                 </th>
               ))}
-              <th className={th}>Note</th>
             </tr>
           </thead>
           <tbody>
-            {rowsA1.map(([label, total, vs, note]) => (
+            {rowsA1.map(([label, total, vs]) => (
               <tr key={label} className="border-t border-gray-100 dark:border-dark-600">
                 <td className={clsx(td, TONE.sub, "font-semibold")}>{label}</td>
                 <td className={clsx(td, num, "font-semibold")}>{total}</td>
@@ -79,7 +77,6 @@ export function TopCards({ data, month, onJump }) {
                     {v}
                   </td>
                 ))}
-                <td className={clsx(td, "text-[11px] text-gray-500")}>{note}</td>
               </tr>
             ))}
           </tbody>
