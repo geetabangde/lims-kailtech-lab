@@ -384,8 +384,7 @@ export default function ViewTQuotation() {
                                             Electronically signed by<br />
                                             {companyInfo?.company?.person_name || "Authorized Signatory"}<br />
 
-                                            Date:{dayjs(quote.added_on).format("DD/MM/YYYY")}<br />
-                                            <span style={{ fontWeight: "500" }}>{customerInfo?.mobile || "---"}</span>
+                                            Date:{dayjs(quote.added_on).format("DD/MM/YYYY")}
                                         </div>
                                     ) : (
                                         <div>

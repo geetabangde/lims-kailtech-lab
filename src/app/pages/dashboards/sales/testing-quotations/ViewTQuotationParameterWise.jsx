@@ -177,7 +177,7 @@ export default function ViewTQuotationParameterWise() {
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Contact Details:</div>
-                                <div style={{ fontSize: 13 }}>Mobile: {quotation.contactpersonmobile || "N/A"}</div>
+                                <div style={{ fontSize: 13 }}>Mobile: {String(quotation.contactpersonmobile || "").replace(/^\s*Mobile\s*:\s*/i, "").trim() || "N/A"}</div>
                                 <div style={{ fontSize: 13 }}>Email: {quotation.concernpersonemail || "N/A"}</div>
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
