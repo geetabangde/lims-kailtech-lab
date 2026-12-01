@@ -201,9 +201,10 @@ export default function MyPlan() {
     setTimeout(() => document.getElementById(`sheet-sec-${x}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
-  const load = useCallback(async () => {
+  // silent = refresh after a save: no "Loading..." screen, so the page does not jump to the top and the cursor stays in the cell
+  const load = useCallback(async (silent) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const res = await axios.get("/sales-target/my-plan", { params: { month, ...(bdId ? { bd_id: bdId } : {}) } });
       setData(withPayStatus(res.data, month));
     } catch (e) {
@@ -238,7 +239,7 @@ export default function MyPlan() {
       if (res.data?.status) {
         toast.success("Saved");
         setForm(null);
-        load();
+        load(true);
       } else toast.error(res.data?.message || "Could not save");
     } catch (e) {
       toast.error(e?.response?.data?.message || "Could not save");
@@ -254,7 +255,7 @@ export default function MyPlan() {
       const res = await axios.post("/sales-target/my-plan/submit", { month });
       if (res.data?.status) {
         toast.success("Plan submitted to management");
-        load();
+        load(true);
       } else toast.error(res.data?.message || "Could not submit");
     } catch (e) {
       toast.error(e?.response?.data?.message || "Could not submit");
@@ -281,7 +282,7 @@ export default function MyPlan() {
     }
     setBusy(false);
     toast.success(`${msg} for ${ok} row(s)`);
-    load();
+    load(true);
   };
   // B / C: last year, D: last month -> plan by type for rows that have no plan yet
   const fillFrom = (letter, rows) => {
@@ -300,7 +301,7 @@ export default function MyPlan() {
   const saveSplit = async (r, split) => {
     try {
       await saveRow(r, { planned_split: split });
-      load();
+      load(true);
     } catch (err) {
       toast.error(err.message);
     }
@@ -308,7 +309,7 @@ export default function MyPlan() {
   const saveAmount = async (r, amount) => {
     try {
       await saveRow(r, { amount });
-      load();
+      load(true);
     } catch (err) {
       toast.error(err.message);
     }
@@ -317,7 +318,7 @@ export default function MyPlan() {
   const saveRowField = async (r, changes) => {
     try {
       await saveRow(r, changes);
-      load();
+      load(true);
     } catch (err) {
       toast.error(err.message);
     }
@@ -330,7 +331,7 @@ export default function MyPlan() {
         return false;
       }
       toast.success("Saved");
-      load();
+      load(true);
       return true;
     } catch (e) {
       toast.error(e?.response?.data?.message || "Could not save");
