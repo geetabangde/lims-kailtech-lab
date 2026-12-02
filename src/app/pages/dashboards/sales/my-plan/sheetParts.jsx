@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import dayjs from "dayjs";
 import axios from "utils/axios";
-import { VERT, inr, inrBlank, vsum, zeroV, addV, plannedOf, pctOf, TONE, SHEET_SECTIONS, sheetTitles, paceTone, PACE_CLS } from "./sheetUtils";
+import { VERT, inr, inrBlank, vsum, zeroV, addV, plannedOf, pctOf, TONE, SHEET_SECTIONS, sheetTitles, paceTone } from "./sheetUtils";
 
 const th = "px-2 py-1.5 text-left";
 const td = "px-2 py-1";
@@ -575,105 +575,6 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
         </table>
       </div>
     </SectionCard>
-  );
-}
-
-// eslint-disable-next-line no-unused-vars
-// per customer: Plan (typed, yellow) / Last year or Last month (blue) / YTD (green) / Actual this month (blue), by vertical
-function Breakdown({ r, letter, edit, onSave, noPlan }) {
-  const cfg = SHEET_SECTIONS[letter];
-  const p = plannedOf(r) || {};
-  const init = () => Object.fromEntries(VERT.map(([k]) => [k, Number(p[k]) > 0 ? String(Number(p[k])) : ""]));
-  const [draft, setDraft] = useState(init);
-  const pKey = JSON.stringify(p);
-  useEffect(() => setDraft(init()), [pKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toNums = (o) => Object.fromEntries(VERT.map(([k]) => [k, Number(o[k]) || 0]));
-  const commit = (nd) => {
-    const now = toNums(nd || draft);
-    const before = toNums(p);
-    if (VERT.every(([k]) => now[k] === before[k])) return;
-    onSave(now);
-  };
-  const blue = cfg.blueKey ? r.hist?.[cfg.blueKey] || zeroV() : null;
-  const ytd = r.hist?.ytd || zeroV();
-  const act = r.hist?.actual || zeroV();
-  const lines = [
-    ...(blue ? [[cfg.blueLabel, blue, TONE.blue]] : []),
-    ...(letter !== "E" ? [["YTD (1 Apr to date)", ytd, TONE.green]] : []),
-    ["Actual this month", act, TONE.blue],
-  ];
-  const draftTotal = VERT.reduce((t, [k]) => t + (Number(draft[k]) || 0), 0);
-  return (
-    <div className="overflow-x-auto">
-      <table className="text-xs">
-        <thead>
-          <tr className="text-[11px] uppercase text-gray-500">
-            <th className={clsx(th, "w-40")} />
-            {VERT.map(([k, l]) => (
-              <th key={k} className={clsx(th, "w-32 text-right")}>
-                {l}
-              </th>
-            ))}
-            <th className={clsx(th, "w-28 text-right")}>Total</th>
-            <th className={th} />
-          </tr>
-        </thead>
-        <tbody>
-          <tr className={noPlan ? "hidden" : undefined}>
-            <td className={clsx(td, "font-semibold")}>Plan (type here)</td>
-            {VERT.map(([k, l]) => (
-              <td key={k} className={clsx(td, num, TONE.yellow)}>
-                {edit ? (
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    aria-label={`Plan ${l}`}
-                    value={draft[k]}
-                    onChange={(e) => setDraft((d0) => ({ ...d0, [k]: e.target.value }))}
-                    onBlur={() => commit()}
-                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                    className="h-7 w-28 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800"
-                  />
-                ) : (
-                  inr(p[k])
-                )}
-              </td>
-            ))}
-            <td className={clsx(td, num, TONE.yellow, "font-semibold")}>{inr(edit ? draftTotal : r.amount)}</td>
-            <td className={td}>
-              {edit && blue && vsum(blue) > 0 && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    const nd = Object.fromEntries(VERT.map(([k]) => [k, Number(blue[k]) ? String(Number(blue[k])) : ""]));
-                    setDraft(nd);
-                    commit(nd);
-                  }}
-                  className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700 hover:bg-primary-50 dark:bg-dark-600"
-                >
-                  Use {cfg.blueLabel.toLowerCase()}
-                </button>
-              )}
-            </td>
-          </tr>
-          {lines.map(([l, v, tone]) => (
-            <tr key={l}>
-              <td className={clsx(td, "font-semibold text-gray-600 dark:text-dark-200")}>{l}</td>
-              {VERT.map(([k]) => (
-                <td key={k} className={clsx(td, num, tone)}>
-                  {inr(v[k])}
-                </td>
-              ))}
-              <td className={clsx(td, num, tone, "font-semibold")}>{inr(vsum(v))}</td>
-              <td />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {edit && !plannedOf(r) && Number(r.amount) > 0 && <div className="mt-1 text-[10px] text-amber-700">Entering the plan by type replaces the single total {inr(r.amount)}.</div>}
-    </div>
   );
 }
 

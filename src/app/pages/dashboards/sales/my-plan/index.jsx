@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
 import { TopCards, CustSection, PaymentSection } from "./sheetParts";
-import { sheetTitles, vsum, VERT } from "./sheetUtils";
+import { sheetTitles } from "./sheetUtils";
 import { downloadSheetExcel } from "./sheetXlsx";
 
 // Sales Target & Planning - Step 2 (2026-11-30): My Monthly Plan, same 6 sections as management's Excel "Monthly Plan".
@@ -284,14 +284,6 @@ export default function MyPlan() {
     toast.success(`${msg} for ${ok} row(s)`);
     load(true);
   };
-  // B / C: last year, D: last month -> plan by type for rows that have no plan yet
-  const fillFrom = (letter, rows) => {
-    const key = letter === "D" || letter === "O" ? "last_month" : "last_year";
-    const todo = rows.filter((r) => !(Number(r.amount) > 0) && vsum(r.hist?.[key]) > 0);
-    if (!todo.length) return toast.info("Every row already has a plan (or no history to copy)");
-    if (!window.confirm(`Copy ${key === "last_year" ? "last year's" : "last month's"} billing into the Plan (by type) for ${todo.length} customer(s) with no plan yet?`)) return;
-    runMany(todo, (r) => ({ planned_split: Object.fromEntries(VERT.map(([k]) => [k, Number(r.hist?.[key]?.[k]) || 0])) }), "Plan filled");
-  };
   const fillPay = () => {
     const todo = (data?.items?.payment || []).filter((r) => !(Number(r.amount) > 0) && Number(r.ref_amount) > 0);
     if (!todo.length) return toast.info("Every customer already has a Plan to collect");
@@ -446,7 +438,7 @@ export default function MyPlan() {
               ];
               return (
                 <>
-                  {groups.map(([x, rows, section]) => (
+                  {groups.map(([x, rows]) => (
                     <CustSection
                       key={x}
                       letter={x}
