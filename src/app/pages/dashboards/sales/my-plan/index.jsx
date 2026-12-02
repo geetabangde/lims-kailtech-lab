@@ -37,7 +37,7 @@ const SECTIONS = [
   },
   {
     key: "payment",
-    title: "F. Payment collection - outstanding customers",
+    title: "G. Payment collection - outstanding customers",
     amountLabel: "Plan to collect (₹)",
     cols: [
       ["customer_name", "Customer"],
@@ -66,7 +66,7 @@ const SECTIONS = [
   },
   {
     key: "new",
-    title: "E. New customers",
+    title: "F. Additional planning",
     amountLabel: "Plan this month (₹) - or plan by type with + on the row",
     cols: [
       ["customer_name", "Customer / Prospect"],
@@ -403,25 +403,36 @@ export default function MyPlan() {
               const now = dayjs();
               const start = dayjs(`${month}-01`);
               const expected = now.isAfter(start.endOf("month")) ? 100 : now.isBefore(start) ? 0 : Math.round((now.date() / start.daysInMonth()) * 1000) / 10;
-              const behind = [
+              // 2026-12-02: behind pace (even by 0.1%) = red, on pace or ahead = green
+              const measured = [
                 ["Sales", data.money.sales.percent],
                 ["Collection", data.money.payment.percent],
-              ].filter(([, p]) => p !== null && p !== undefined && p < expected);
+              ].filter(([, p]) => p !== null && p !== undefined);
+              const behind = measured.filter(([, p]) => p < expected);
               const notSubmitted = edit && !data.submitted_on && data.has_target;
-              if (!behind.length && !notSubmitted) return null;
-              const red = behind.some(([, p]) => expected - p > 10);
+              if (!measured.length && !notSubmitted) return null;
+              const red = behind.length > 0;
               return (
-                <div className={clsx("mb-4 rounded-xl border px-4 py-3 text-sm", red ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-800")}>
+                <div className={clsx("mb-4 rounded-xl border px-4 py-3 text-sm", measured.length ? (red ? "border-red-200 bg-red-100 text-red-800" : "border-green-200 bg-green-100 text-green-800") : "border-amber-200 bg-amber-50 text-amber-800")}>
                   {notSubmitted && <div className="font-semibold">Your plan for this month is not submitted yet - add your rows and press &quot;Submit plan&quot;.</div>}
-                  {behind.length > 0 && (
-                    <div>
-                      Behind pace: {behind.map(([k, p]) => `${k} ${p}%`).join(", ")} against {expected}% expected by today.
+                  {measured.length > 0 && (
+                    <div className="font-semibold">
+                      {red ? "Behind pace" : "On pace / ahead"}: {measured.map(([k, p]) => `${k} ${p}%`).join(", ")} against {expected}% expected by today.
                     </div>
                   )}
                 </div>
               );
             })()}
-            <TopCards data={data} month={month} onJump={jumpTo} />
+            <TopCards
+              data={data}
+              month={month}
+              onJump={jumpTo}
+              expected={(() => {
+                const st = dayjs(`${month}-01`);
+                const n = dayjs();
+                return n.isAfter(st.endOf("month")) ? 100 : n.isBefore(st) ? 0 : Math.round((n.date() / st.daysInMonth()) * 1000) / 10;
+              })()}
+            />
             {(() => {
               const T = sheetTitles(month);
               const rep5 = data.items.repeat || [];
@@ -430,6 +441,7 @@ export default function MyPlan() {
                 ["B", rep5.filter((r) => r.sheet === "B"), "repeat"],
                 ["C", rep5.filter((r) => r.sheet !== "B"), "repeat"],
                 ["D", data.items.billing || [], "billing"],
+                ["U", data.items.unbilled || [], "unbilled"],
                 ["E", data.items.new || [], "new"],
               ];
               return (
@@ -442,8 +454,6 @@ export default function MyPlan() {
                       rows={rows}
                       open={!!openSec[x]}
                       onToggle={() => toggleSec(x)}
-                      onAdd={() => openForm(section, null, x === "C" ? { next_due_date: dayjs(`${month}-01`).add(1, "month").format("YYYY-MM-DD") } : x === "B" ? { next_due_date: `${month}-01` } : undefined)}
-                      onFill={x === "E" ? null : () => fillFrom(x, rows)}
                       {...common}
                     />
                   ))}
@@ -533,14 +543,16 @@ export default function MyPlan() {
                     <input className={inputCls} value={form.contact_person || ""} onChange={(e) => setF("contact_person", e.target.value)} />
                   </label>
                 )}
-                <label className="text-xs font-semibold text-gray-600">
-                  {form.section === "repeat" ? "Follow-up Status" : form.section === "new" ? "Stage" : "Status"}
-                  <select className={inputCls} value={form.item_status} onChange={(e) => setF("item_status", e.target.value)}>
-                    {(lists[form.section] || []).map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                  </select>
-                </label>
+                {form.section !== "payment" && (
+                  <label className="text-xs font-semibold text-gray-600">
+                    {form.section === "repeat" ? "Follow-up Status" : form.section === "new" ? "Stage" : "Status"}
+                    <select className={inputCls} value={form.item_status} onChange={(e) => setF("item_status", e.target.value)}>
+                      {(lists[form.section] || []).map((o) => (
+                        <option key={o}>{o}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {form.section === "new" && (
                   <label className="text-xs font-semibold text-gray-600">
                     ARC Status

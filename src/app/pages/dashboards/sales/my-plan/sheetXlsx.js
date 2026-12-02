@@ -139,7 +139,7 @@ export async function downloadSheetExcel(data, month) {
   // A3
   add({ B: head("Summary of sections"), C: head(""), D: head("Planned Total"), E: head("Achieved"), F: head("Achieved in %"), G: head("Gap") });
   const sec = s.sections || {};
-  ["B", "C", "D", "E", ...(sec.O?.rows ? ["O"] : [])].forEach((x) => {
+  ["B", "C", "D", "U", "E", ...(sec.O?.rows ? ["O"] : [])].forEach((x) => {
     const v = sec[x] || { planned: 0, achieved: 0 };
     add({ B: lab(x === "O" ? "Other planned sales" : T[x]), D: m(v.planned), E: m(v.achieved), F: pc(v.achieved, v.planned), G: m((v.planned || 0) - (v.achieved || 0)) });
   });
@@ -152,6 +152,7 @@ export async function downloadSheetExcel(data, month) {
     ["B", repeat.filter((r) => r.sheet === "B")],
     ["C", repeat.filter((r) => r.sheet !== "B")],
     ["D", items.billing || []],
+    ["U", items.unbilled || []],
     ["E", items.new || []],
     ...((items.sales || []).length ? [["O", items.sales]] : []),
   ];
@@ -175,13 +176,13 @@ export async function downloadSheetExcel(data, month) {
     const vrow = (label, v, fill, total, h) => ({ C: lab(label), D: mf(v.testing, fill), E: mf(v.calibration, fill), F: mf(v.environment, fill), G: mf(total ?? vsum(v), fill, true), ...(h !== undefined ? { H: mf(h, "blue") } : {}) });
     if (blueKey) add({ B: lab("Section total"), ...vrow(cfg.blueLabel, blue, "blue") });
     add({ ...(blueKey ? {} : { B: lab("Section total") }), ...vrow("Planned", plan, "yellow", planTotal, act) });
-    if (x !== "E") add(vrow("YTD", ytd, "green"));
+    if (x !== "E" && x !== "U") add(vrow("YTD", ytd, "green"));
     rows.forEach((r) => {
       const p = plannedOf(r);
       const pv = p || zeroV();
       add({ B: { v: r.customer_name, s: { bold: true, border: true } }, C: lab("Plan"), D: mf(pv.testing, "yellow"), E: mf(pv.calibration, "yellow"), F: mf(pv.environment, "yellow"), G: mf(r.amount, "yellow", true), H: mf(r.actual, "blue") }, 1);
       if (blueKey) add({ C: lab(cfg.blueLabel), D: mf(r.hist?.[blueKey]?.testing, "blue"), E: mf(r.hist?.[blueKey]?.calibration, "blue"), F: mf(r.hist?.[blueKey]?.environment, "blue"), G: mf(vsum(r.hist?.[blueKey]), "blue", true) }, 1);
-      if (x !== "E") add({ C: lab("YTD"), D: mf(r.hist?.ytd?.testing, "green"), E: mf(r.hist?.ytd?.calibration, "green"), F: mf(r.hist?.ytd?.environment, "green"), G: mf(vsum(r.hist?.ytd), "green", true) }, 1);
+      if (x !== "E" && x !== "U") add({ C: lab("YTD"), D: mf(r.hist?.ytd?.testing, "green"), E: mf(r.hist?.ytd?.calibration, "green"), F: mf(r.hist?.ytd?.environment, "green"), G: mf(vsum(r.hist?.ytd), "green", true) }, 1);
     });
     blank();
     blank();

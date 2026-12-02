@@ -32,6 +32,7 @@ export const SHEET_SECTIONS = {
   D: { blueKey: "last_month", blueLabel: "Last month", section: "billing" },
   E: { blueKey: null, blueLabel: null, section: "new" },
   O: { blueKey: "last_month", blueLabel: "Last month", section: "sales" },
+  U: { blueKey: "unbilled", blueLabel: "Unbilled value", section: "unbilled" },
 };
 
 export function sheetTitles(month) {
@@ -41,9 +42,17 @@ export function sheetTitles(month) {
     B: `B. Calibration due ${m.format("MMM YYYY")} (done ${m.subtract(12, "month").format("MMM YYYY")})`,
     C: `C. Calibration due ${n.format("MMM YYYY")} (done ${n.subtract(12, "month").format("MMM YYYY")})`,
     D: "D. Last month's billing customers",
-    E: "E. New customers",
-    F: "F. Payment collection - outstanding customers",
+    U: "E. Previous unbilled customers",
+    E: "F. Additional planning",
+    F: "G. Payment collection - outstanding customers",
     O: "Other planned sales (earlier table 3 - not in the management sheet)",
   };
 }
 
+
+// 2026-12-02: behind pace = red, on pace or ahead = green (pace = share of the month gone: day of month / days in month)
+export const PACE_CLS = {
+  red: "bg-red-100 text-red-800 font-semibold dark:bg-red-900/30 dark:text-red-300",
+  green: "bg-green-100 text-green-800 font-semibold dark:bg-green-900/30 dark:text-green-300",
+};
+export const paceTone = (percent, expected) => (percent === null || percent === undefined || expected === null || expected === undefined ? "" : Number(percent) < Number(expected) ? PACE_CLS.red : PACE_CLS.green);

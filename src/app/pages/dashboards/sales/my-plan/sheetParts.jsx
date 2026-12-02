@@ -1,10 +1,11 @@
 // 2026-12-01: My Monthly Plan in management's "Executive Monthly Plan" layout (Sushil sir, Dec 2026 sheet).
 // Top cards (sales / payment / summary of sections), sections B-F as collapsible cards with search / filter / sort,
 // about 10 rows then scroll, per-customer +/- breakdown (Plan / Last year or Last month / YTD by vertical), Daily Log.
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import dayjs from "dayjs";
-import { VERT, inr, inrBlank, vsum, zeroV, addV, plannedOf, pctOf, TONE, SHEET_SECTIONS, sheetTitles } from "./sheetUtils";
+import axios from "utils/axios";
+import { VERT, inr, inrBlank, vsum, zeroV, addV, plannedOf, pctOf, TONE, SHEET_SECTIONS, sheetTitles, paceTone, PACE_CLS } from "./sheetUtils";
 
 const th = "px-2 py-1.5 text-left";
 const td = "px-2 py-1";
@@ -29,7 +30,7 @@ function PlusBtn({ open, onClick, title, size = "h-5 w-5" }) {
 }
 
 // ---------------------------------------------------------------------------------------------- top cards
-export function TopCards({ data, month, onJump }) {
+export function TopCards({ data, month, onJump, expected }) {
   const s = data.sheet || {};
   const ms = data.money.sales;
   const mp = data.money.payment;
@@ -45,9 +46,14 @@ export function TopCards({ data, month, onJump }) {
     ["Gap: target - achieved", hasT ? inr(ms.target - ms.achieved) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.achieved?.[k]) || 0)) : "")), ""],
     ["Unplanned billing", inr(s.unplanned), ["", "", ""], ""],
   ];
+  // red = behind pace, green = on pace / ahead (rows Achieved, Achieved %, Gap: target - achieved; per type only when that type has a target)
+  const paceRows = { Achieved: true, "Achieved %": true, "Gap: target - achieved": true };
+  const salesTone = hasT ? paceTone(ms.percent, expected) : "";
+  const payTone = Number(mp.target) ? paceTone(mp.percent, expected) : "";
+  const vTone = (k) => (vt(k) ? paceTone(((Number(sv.achieved?.[k]) || 0) / vt(k)) * 100, expected) : "");
   const T = sheetTitles(month);
   const sec = s.sections || {};
-  const sumRows = ["B", "C", "D", "E", ...(sec.O?.rows ? ["O"] : [])].map((x) => {
+  const sumRows = ["B", "C", "D", "U", "E", ...(sec.O?.rows ? ["O"] : [])].map((x) => {
     const v = sec[x] || { planned: 0, achieved: 0, rows: 0 };
     return [x, x === "O" ? "Other planned sales" : T[x].replace(/ \(done.*\)$/, ""), v];
   });
@@ -71,9 +77,9 @@ export function TopCards({ data, month, onJump }) {
             {rowsA1.map(([label, total, vs]) => (
               <tr key={label} className="border-t border-gray-100 dark:border-dark-600">
                 <td className={clsx(td, TONE.sub, "font-semibold")}>{label}</td>
-                <td className={clsx(td, num, "font-semibold")}>{total}</td>
+                <td className={clsx(td, num, "font-semibold", paceRows[label] && salesTone)}>{total}</td>
                 {vs.map((v, i) => (
-                  <td key={i} className={clsx(td, num)}>
+                  <td key={i} className={clsx(td, num, paceRows[label] && label !== "Achieved %" && vTone(VERT[i][0]))}>
                     {v}
                   </td>
                 ))}
@@ -126,7 +132,7 @@ export function TopCards({ data, month, onJump }) {
               ].map(([l, v]) => (
                 <tr key={l} className="border-t border-gray-100 dark:border-dark-600">
                   <td className={clsx(td, TONE.sub, "font-semibold")}>{l}</td>
-                  <td className={clsx(td, num, "font-semibold")}>{v}</td>
+                  <td className={clsx(td, num, "font-semibold", (l === "Achieved" || l === "Achieved %") && payTone)}>{v}</td>
                 </tr>
               ))}
             </tbody>
@@ -190,7 +196,7 @@ function Toolbar({ q, setQ, filter, setFilter, filters, sort, setSort, sorts, sh
   );
 }
 
-function NumInput({ value, onCommit, disabled, className, "aria-label": ariaLabel }) {
+function NumInput({ value, onCommit, disabled, className, force, "aria-label": ariaLabel }) {
   const [v, setV] = useState(Number(value) ? String(Number(value)) : "");
   useEffect(() => setV(Number(value) ? String(Number(value)) : ""), [value]);
   return (
@@ -202,7 +208,7 @@ function NumInput({ value, onCommit, disabled, className, "aria-label": ariaLabe
       disabled={disabled}
       value={v}
       onChange={(e) => setV(e.target.value)}
-      onBlur={() => (Number(v) || 0) !== (Number(value) || 0) && onCommit(Number(v) || 0)}
+      onBlur={() => (force || (Number(v) || 0) !== (Number(value) || 0)) && onCommit(Number(v) || 0)}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       className={clsx("h-7 w-24 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800", className)}
     />
@@ -215,34 +221,125 @@ function TextCell({ value, onCommit, className }) {
   return <input value={v} maxLength={500} placeholder="Remarks" onChange={(e) => setV(e.target.value)} onBlur={() => v !== (value || "") && onCommit(v)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className={className} />;
 }
 
-// ---------------------------------------------------------------------------------------------- B / C / D / E / Other
-export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onSaveRow, onCreate, arcList, onAdd, onFill, busy, lists }) {
+// ---------------------------------------------------------------------------------------------- B / C / D / E (Additional planning) / U (Previous unbilled) / Other
+// 2026-12-02 (lab round 4): no Status column and no Add row / Fill buttons in B, C, D and U; the + detail rows line up under the
+// Testing / Calibration / Environment columns; E "Additional planning" has Category New / Existing (Existing = customer from the master).
+const CATEGORIES = ["New", "Existing"];
+
+function CustomerSearch({ value, onPick, onType }) {
+  const [q, setQ] = useState(value || "");
+  const [opts, setOpts] = useState([]);
+  const [open, setOpen] = useState(false);
+  const t = useRef(null);
+  const search = (text) => {
+    setQ(text);
+    onType?.(text);
+    clearTimeout(t.current);
+    if (text.trim().length < 2) return setOpts([]);
+    t.current = setTimeout(async () => {
+      try {
+        const res = await axios.get("/sales-target/customers", { params: { q: text } });
+        setOpts(res.data?.data || []);
+        setOpen(true);
+      } catch {
+        setOpts([]);
+      }
+    }, 300);
+  };
+  return (
+    <div className="relative">
+      <input
+        className="h-7 w-full min-w-[170px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800"
+        placeholder="Type 2+ letters, pick the customer from the master"
+        value={q}
+        onChange={(e) => search(e.target.value)}
+        onFocus={() => opts.length && setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 200)}
+      />
+      {open && opts.length > 0 && (
+        <div className="absolute z-30 mt-1 max-h-52 w-72 overflow-auto rounded-lg border border-gray-200 bg-white text-xs shadow-lg dark:border-dark-500 dark:bg-dark-700">
+          {opts.map((o) => (
+            <div
+              key={o.id}
+              className="cursor-pointer px-2 py-1.5 hover:bg-primary-50 dark:hover:bg-dark-600"
+              onMouseDown={() => {
+                setQ(o.name);
+                setOpen(false);
+                onPick({ customer_id: o.id, customer_name: o.name });
+              }}
+            >
+              {o.name}
+              {o.city ? <span className="text-gray-400"> - {o.city}</span> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// + detail of one customer, drawn INSIDE the section table so the numbers sit under the Testing / Calibration / Environment / Total columns
+function BreakdownRows({ r, letter, lead, ncols, showYtd }) {
+  const cfg = SHEET_SECTIONS[letter];
+  const blue = cfg.blueKey ? r.hist?.[cfg.blueKey] || zeroV() : null;
+  const lines = [
+    ...(blue ? [[cfg.blueLabel, blue, TONE.blue]] : []),
+    ...(showYtd ? [["YTD (1 Apr to date)", r.hist?.ytd || zeroV(), TONE.green]] : []),
+    ["Actual this month", r.hist?.actual || zeroV(), TONE.blue],
+  ];
+  const rest = Math.max(0, ncols - lead - VERT.length - 1);
+  return lines.map(([label, v, tone]) => (
+    <tr key={label} className="bg-primary-50/40 dark:bg-dark-700/60">
+      <td colSpan={lead} className={clsx(td, "text-right text-[11px] font-semibold text-gray-600 dark:text-dark-200")}>
+        {label}
+      </td>
+      {VERT.map(([k]) => (
+        <td key={k} className={clsx(td, num, tone)}>
+          {inr(v[k])}
+        </td>
+      ))}
+      <td className={clsx(td, num, tone, "font-semibold")}>{inr(vsum(v))}</td>
+      {rest > 0 && <td colSpan={rest} />}
+    </tr>
+  ));
+}
+
+export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onSaveRow, onCreate }) {
   const cfg = SHEET_SECTIONS[letter];
   const blueKey = cfg.blueKey;
-  const showYtd = letter !== "E";
+  const showYtd = letter !== "E" && letter !== "U";
+  const isE = letter === "E";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState(letter === "B" || letter === "C" ? "due" : blueKey ? "blue" : "name");
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({ name: "", contact: "", testing: "", calibration: "", environment: "", status: "", arc: "No ARC", remarks: "" });
+  const blankDraft = { name: "", customer_id: null, category: "New", testing: "", calibration: "", environment: "", remarks: "" };
+  const [draft, setDraft] = useState(blankDraft);
   const draftTotal = VERT.reduce((t, [k]) => t + (Number(draft[k]) || 0), 0);
   const createRow = async () => {
     if (!draft.name.trim()) return;
-    const ok = await onCreate({ customer_name: draft.name.trim(), contact_person: draft.contact, item_status: draft.status, arc_status: draft.arc, remarks: draft.remarks, planned_split: Object.fromEntries(VERT.map(([k]) => [k, Number(draft[k]) || 0])) });
+    const ok = await onCreate({
+      customer_id: draft.category === "Existing" ? draft.customer_id : null,
+      customer_name: draft.name.trim(),
+      item_status: draft.category,
+      remarks: draft.remarks,
+      planned_split: Object.fromEntries(VERT.map(([k]) => [k, Number(draft[k]) || 0])),
+    });
     if (ok) {
       setAdding(false);
-      setDraft({ name: "", contact: "", testing: "", calibration: "", environment: "", status: "", arc: "No ARC", remarks: "" });
+      setDraft(blankDraft);
     }
   };
   const blueOf = (r) => (blueKey ? vsum(r.hist?.[blueKey]) : 0);
   const ytdOf = (r) => vsum(r.hist?.ytd);
+  const catOf = (r) => (r.item_status === "Existing" ? "Existing" : "New");
   const list = useMemo(() => {
     let l = rows;
     if (q.trim()) l = l.filter((r) => String(r.customer_name || "").toLowerCase().includes(q.trim().toLowerCase()));
     if (filter === "planned") l = l.filter((r) => Number(r.amount) > 0);
     if (filter === "notplanned") l = l.filter((r) => !(Number(r.amount) > 0));
     if (filter === "actual") l = l.filter((r) => Number(r.actual) > 0);
-    if (filter.startsWith("st:")) l = l.filter((r) => r.item_status === filter.slice(3));
+    if (filter.startsWith("cat:")) l = l.filter((r) => catOf(r) === filter.slice(4));
     const by = {
       name: (a, b) => String(a.customer_name).localeCompare(String(b.customer_name)),
       plan: (a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0),
@@ -310,13 +407,12 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
     </div>
   );
 
-  const statusList = lists?.[cfg.section] || [];
   const filters = [
     ["all", "All"],
     ["planned", "Planned"],
     ["notplanned", "Not planned yet"],
     ["actual", "Billed this month"],
-    ...statusList.map((s) => [`st:${s}`, `Status: ${s}`]),
+    ...(isE ? CATEGORIES.map((s) => [`cat:${s}`, `Category: ${s}`]) : []),
   ];
   const sorts = [
     ...(letter === "B" || letter === "C" ? [["due", "Due date"]] : []),
@@ -326,7 +422,10 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
     ...(showYtd ? [["ytd", "YTD (high first)"]] : []),
     ["actual", "Actual (high first)"],
   ];
-  const ncols = 9 + (letter === "B" || letter === "C" ? 1 : 0) + (blueKey ? 1 : 0) + (showYtd ? 1 : 0) + (letter === "E" ? 1 : 0);
+  const dueCol = letter === "B" || letter === "C";
+  // columns before the Testing column: + button, customer, [due date], [category]
+  const lead = 2 + (dueCol ? 1 : 0) + (isE ? 1 : 0);
+  const ncols = lead + VERT.length + 1 + (blueKey ? 1 : 0) + (showYtd ? 1 : 0) + 2;
   const inpTxt = "h-7 w-full min-w-[110px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
   const selCls = "h-7 rounded border border-gray-300 bg-white px-1 text-xs dark:border-dark-500 dark:bg-dark-800";
 
@@ -337,20 +436,14 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
       count={rows.length}
       open={open}
       onToggle={onToggle}
-      note={letter === "B" || letter === "C" ? "from Lead Management due dates" : letter === "D" ? "customers billed last month" : ""}
+      note={dueCol ? "from Lead Management due dates" : letter === "D" ? "customers billed last month" : letter === "U" ? "samples booked earlier and not billed yet (from the Accounts unbilled items)" : ""}
       totals={totals}
       actions={
-        edit && (
-          <>
-            {onFill && rows.length > 0 && (
-              <button onClick={onFill} disabled={busy} className="rounded-lg border border-white/60 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/10 disabled:opacity-50">
-                {blueKey ? `Fill empty plans with ${cfg.blueLabel.toLowerCase()} values` : "Fill"}
-              </button>
-            )}
-            <button onClick={letter === "E" ? () => setAdding(true) : onAdd} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
-              + Add row
-            </button>
-          </>
+        edit &&
+        isE && (
+          <button onClick={() => setAdding(true)} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
+            + Add row
+          </button>
         )
       }
     >
@@ -361,9 +454,8 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
             <tr>
               <th className={clsx(th, "w-8")} />
               <th className={th}>Customer</th>
-              {(letter === "B" || letter === "C") && <th className={th}>Due date</th>}
-              {letter === "E" && <th className={th}>ARC status</th>}
-              <th className={th}>Status</th>
+              {dueCol && <th className={th}>Due date</th>}
+              {isE && <th className={th}>Category</th>}
               {VERT.map(([k, l]) => (
                 <th key={k} className={clsx(th, "text-right")}>
                   {l}
@@ -377,23 +469,20 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
             </tr>
           </thead>
           <tbody>
-            {adding && letter === "E" && (
+            {adding && isE && (
               <tr className="border-t border-gray-100 bg-amber-50/60 dark:border-dark-600">
                 <td className={td} />
                 <td className={td}>
-                  <input autoFocus placeholder="Customer / prospect name" className={inpTxt} value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
-                  <input placeholder="Contact person / phone" className={clsx(inpTxt, "mt-1")} value={draft.contact} onChange={(e) => setDraft((d) => ({ ...d, contact: e.target.value }))} />
+                  {draft.category === "Existing" ? (
+                    <CustomerSearch value={draft.name} onType={(v) => setDraft((d) => ({ ...d, name: v, customer_id: null }))} onPick={(c) => setDraft((d) => ({ ...d, name: c.customer_name, customer_id: c.customer_id }))} />
+                  ) : (
+                    <input autoFocus placeholder="New customer / prospect name" className={inpTxt} value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
+                  )}
+                  {draft.category === "Existing" && !draft.customer_id && draft.name.trim() && <div className="mt-0.5 text-[10px] text-amber-700">Pick the customer from the list</div>}
                 </td>
                 <td className={td}>
-                  <select className={selCls} value={draft.arc} onChange={(e) => setDraft((d) => ({ ...d, arc: e.target.value }))}>
-                    {(arcList || ["No ARC"]).map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className={td}>
-                  <select className={selCls} value={draft.status || statusList[0] || ""} onChange={(e) => setDraft((d) => ({ ...d, status: e.target.value }))}>
-                    {statusList.map((o) => (
+                  <select className={selCls} value={draft.category} onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value, name: "", customer_id: null }))}>
+                    {CATEGORIES.map((o) => (
                       <option key={o}>{o}</option>
                     ))}
                   </select>
@@ -408,10 +497,10 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                 <td className={td}>
                   <input placeholder="Remarks" className={inpTxt} value={draft.remarks} onChange={(e) => setDraft((d) => ({ ...d, remarks: e.target.value }))} />
                   <div className="mt-1 flex gap-2">
-                    <button onClick={createRow} disabled={!draft.name.trim()} className="rounded bg-primary-600 px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-40">
+                    <button onClick={createRow} disabled={!draft.name.trim() || (draft.category === "Existing" && !draft.customer_id)} className="rounded bg-primary-600 px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-40">
                       Save
                     </button>
-                    <button onClick={() => setAdding(false)} className="rounded border border-gray-300 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                    <button onClick={() => { setAdding(false); setDraft(blankDraft); }} className="rounded border border-gray-300 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
                       Cancel
                     </button>
                   </div>
@@ -428,46 +517,36 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
               list.map((r) => {
                 const isOpen = openRow === r.id;
                 const p = plannedOf(r);
+                const totalOnly = Number(r.amount) > 0 && !p; // old single total (saved before the split): shown, and any entry in the cells replaces it
                 return (
                   <Fragment key={r.id}>
                     <tr className={clsx("border-t border-gray-100 dark:border-dark-600", isOpen && "bg-primary-50/60 dark:bg-dark-700")}>
                       <td className={td}>
-                        <PlusBtn open={isOpen} onClick={() => setOpenRow(isOpen ? null : r.id)} title="Plan / history by Testing, Calibration, Environment" />
+                        <PlusBtn open={isOpen} onClick={() => setOpenRow(isOpen ? null : r.id)} title="History by Testing, Calibration, Environment" />
                       </td>
                       <td className={clsx(td, "font-medium")}>
                         {r.customer_name}
                         {r.source === "auto" && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">auto</span>}
                         {r.contact_person ? <div className="text-[10px] text-gray-400">{r.contact_person}</div> : null}
                       </td>
-                      {(letter === "B" || letter === "C") && <td className={clsx(td, "whitespace-nowrap")}>{r.next_due_date ? dayjs(r.next_due_date).format("DD/MM/YYYY") : ""}</td>}
-                      {letter === "E" && (
+                      {dueCol && <td className={clsx(td, "whitespace-nowrap")}>{r.next_due_date ? dayjs(r.next_due_date).format("DD/MM/YYYY") : ""}</td>}
+                      {isE && (
                         <td className={td}>
                           {edit ? (
-                            <select className={selCls} value={r.arc_status || "No ARC"} onChange={(e) => onSaveRow(r, { arc_status: e.target.value })}>
-                              {(arcList || ["No ARC"]).map((o) => (
+                            <select className={selCls} value={catOf(r)} onChange={(e) => onSaveRow(r, { item_status: e.target.value })}>
+                              {CATEGORIES.map((o) => (
                                 <option key={o}>{o}</option>
                               ))}
                             </select>
                           ) : (
-                            r.arc_status || ""
+                            catOf(r)
                           )}
                         </td>
                       )}
-                      <td className={td}>
-                        {edit ? (
-                          <select className={selCls} value={r.item_status || ""} onChange={(e) => onSaveRow(r, { item_status: e.target.value })}>
-                            {[...new Set([...(r.item_status ? [r.item_status] : []), ...statusList])].map((o) => (
-                              <option key={o}>{o}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          r.item_status
-                        )}
-                      </td>
                       {VERT.map(([k, l]) => (
                         <td key={k} className={clsx(td, num, TONE.yellow)}>
                           {edit ? (
-                            <NumInput aria-label={`Plan ${l}`} value={p?.[k]} onCommit={(v) => onSaveSplit(r, { ...Object.fromEntries(VERT.map(([kk]) => [kk, Number(p?.[kk]) || 0])), [k]: v })} />
+                            <NumInput force={totalOnly} aria-label={`Plan ${l}`} value={p?.[k]} onCommit={(v) => onSaveSplit(r, { ...Object.fromEntries(VERT.map(([kk]) => [kk, Number(p?.[kk]) || 0])), [k]: v })} />
                           ) : (
                             inrBlank(p?.[k])
                           )}
@@ -475,7 +554,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                       ))}
                       <td className={clsx(td, num, TONE.yellow, "font-semibold")}>
                         {inrBlank(r.amount)}
-                        {Number(r.amount) > 0 && !p && <span className="ml-1 rounded bg-white px-1 text-[9px] font-normal text-gray-500">total only</span>}
+                        {totalOnly && <span className="ml-1 rounded bg-white px-1 text-[9px] font-normal text-gray-500">total only</span>}
                       </td>
                       {blueKey && <td className={clsx(td, num, TONE.blue)}>{inrBlank(blueOf(r))}</td>}
                       {showYtd && <td className={clsx(td, num, TONE.green)}>{inrBlank(ytdOf(r))}</td>}
@@ -487,14 +566,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                         {edit ? <TextCell value={r.remarks} onCommit={(v) => onSaveRow(r, { remarks: v })} className={inpTxt} /> : r.remarks}
                       </td>
                     </tr>
-                    {isOpen && (
-                      <tr className="bg-primary-50/40 dark:bg-dark-700/60">
-                        <td />
-                        <td colSpan={ncols - 1} className="px-2 py-2">
-                          <Breakdown r={r} letter={letter} edit={edit} noPlan onSave={(split) => onSaveSplit(r, split)} />
-                        </td>
-                      </tr>
-                    )}
+                    {isOpen && <BreakdownRows r={r} letter={letter} lead={lead} ncols={ncols} showYtd={showYtd} />}
                   </Fragment>
                 );
               })
@@ -506,6 +578,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
   );
 }
 
+// eslint-disable-next-line no-unused-vars
 // per customer: Plan (typed, yellow) / Last year or Last month (blue) / YTD (green) / Actual this month (blue), by vertical
 function Breakdown({ r, letter, edit, onSave, noPlan }) {
   const cfg = SHEET_SECTIONS[letter];
@@ -723,7 +796,6 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
               <th className={clsx(th, "text-right")}>Plan to collect</th>
               <th className={clsx(th, "text-right")}>Achieved</th>
               <th className={clsx(th, "text-right")}>Balance after collection</th>
-              <th className={th}>Status</th>
               <th className={th}>Invoice nos</th>
               <th className={th}>Remarks</th>
             </tr>
@@ -731,7 +803,7 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-4 text-center text-gray-400">
+                <td colSpan={9} className="px-3 py-4 text-center text-gray-400">
                   {rows.length ? "No customer matches the search / filter." : "No rows yet."}
                 </td>
               </tr>
@@ -764,9 +836,6 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                     {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
                   </td>
                   <td className={clsx(td, num, TONE.blue)}>{inr(Math.max(0, out(r) - (Number(r.actual) || 0)))}</td>
-                  <td className={clsx(td, "whitespace-nowrap font-semibold", TONE.blue)} title="Updates by itself from this month's collection">
-                    {r.item_status}
-                  </td>
                   <td className={clsx(td, "max-w-[160px] truncate")} title={r.invoice_no || ""}>
                     {r.invoice_no}
                   </td>

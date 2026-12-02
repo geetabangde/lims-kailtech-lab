@@ -24,9 +24,10 @@ const SEC = [
   ["B", "B. Calibration due this month"],
   ["C", "C. Calibration due next month"],
   ["D", "D. Last month's billing customers"],
-  ["E", "E. New customers"],
+  ["U", "E. Previous unbilled customers"],
+  ["E", "F. Additional planning"],
   ["O", "Other planned sales"],
-  ["F", "F. Payment collection"],
+  ["F", "G. Payment collection"],
 ];
 const pctOf = (a, b) => (Number(b) ? `${Math.round((Number(a) / Number(b)) * 1000) / 10}%` : "-");
 
