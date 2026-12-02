@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
-import { TopCards, CustSection, PaymentSection } from "./sheetParts";
+import { TopCards, CustSection, PaymentSection, UnbilledGroup } from "./sheetParts";
 import { sheetTitles } from "./sheetUtils";
 import { downloadSheetExcel } from "./sheetXlsx";
 
@@ -92,11 +92,6 @@ const SECTIONS = [
     ],
   },
 ];
-const EMPTY = {
-  id: 0, customer_id: null, customer_name: "", amount: "", plan_date: "", product_service: "", invoice_no: "",
-  item_status: "", actual_manual: 0, actual_amount: "", last_calibration_date: "", next_due_date: "",
-  contacted_on: "", contact_person: "", arc_status: "", remarks: "",
-};
 
 function CustomerPicker({ value, customerId, onChange }) {
   const [q, setQ] = useState(value || "");
@@ -197,6 +192,7 @@ export default function MyPlan() {
       return n;
     });
   const jumpTo = (x) => {
+    if (x === "UT" || x === "UC") toggleSec("U", true); // the two unbilled tables live inside section E
     toggleSec(x, true);
     setTimeout(() => document.getElementById(`sheet-sec-${x}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
@@ -223,11 +219,6 @@ export default function MyPlan() {
   const edit = !!data?.can_edit;
   const lists = data?.lists?.status || {};
 
-  const openForm = (section, row, prefill) => {
-    const r = row ? { ...EMPTY, ...row } : { ...EMPTY, item_status: lists[section]?.[0] || "", arc_status: section === "new" ? "No ARC" : "", ...(prefill || {}) };
-    ["amount", "actual_amount"].forEach((k) => (r[k] = r[k] === null || r[k] === undefined ? "" : String(Number(r[k]) || "")));
-    setForm({ section, ...r });
-  };
   const setF = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = async () => {
@@ -267,28 +258,6 @@ export default function MyPlan() {
     const res = await axios.post("/sales-target/my-plan/item", { ...r, ...changes, id: r.id, month });
     if (!res.data?.status) throw new Error(res.data?.message || "Could not save");
     if (!quiet) toast.success("Saved");
-  };
-  const [busy, setBusy] = useState(false);
-  const runMany = async (rows, changesOf, msg) => {
-    setBusy(true);
-    let ok = 0;
-    for (const r of rows) {
-      try {
-        await saveRow(r, changesOf(r), true);
-        ok++;
-      } catch {
-        /* keep going */
-      }
-    }
-    setBusy(false);
-    toast.success(`${msg} for ${ok} row(s)`);
-    load(true);
-  };
-  const fillPay = () => {
-    const todo = (data?.items?.payment || []).filter((r) => !(Number(r.amount) > 0) && Number(r.ref_amount) > 0);
-    if (!todo.length) return toast.info("Every customer already has a Plan to collect");
-    if (!window.confirm(`Set "Plan to collect" = full outstanding for ${todo.length} customer(s) with no plan yet?`)) return;
-    runMany(todo, (r) => ({ amount: r.ref_amount }), "Plan to collect filled");
   };
   const saveSplit = async (r, split) => {
     try {
@@ -428,39 +397,32 @@ export default function MyPlan() {
             {(() => {
               const T = sheetTitles(month);
               const rep5 = data.items.repeat || [];
-              const common = { edit, openRow, setOpenRow, busy, lists, onSaveSplit: saveSplit, onSaveRow: saveRowField, onCreate: createInline, arcList: data?.lists?.arc_status };
+              const common = { edit, openRow, setOpenRow, onSaveSplit: saveSplit, onSaveRow: saveRowField, onCreate: createInline };
               const groups = [
-                ["B", rep5.filter((r) => r.sheet === "B"), "repeat"],
-                ["C", rep5.filter((r) => r.sheet !== "B"), "repeat"],
-                ["D", data.items.billing || [], "billing"],
-                ["U", data.items.unbilled || [], "unbilled"],
-                ["E", data.items.new || [], "new"],
+                ["B", rep5.filter((r) => r.sheet === "B")],
+                ["C", rep5.filter((r) => r.sheet !== "B")],
+                ["D", data.items.billing || []],
               ];
               return (
                 <>
                   {groups.map(([x, rows]) => (
-                    <CustSection
-                      key={x}
-                      letter={x}
-                      title={T[x]}
-                      rows={rows}
-                      open={!!openSec[x]}
-                      onToggle={() => toggleSec(x)}
-                      {...common}
-                    />
+                    <CustSection key={x} letter={x} title={T[x]} rows={rows} open={!!openSec[x]} onToggle={() => toggleSec(x)} {...common} />
                   ))}
-                  <PaymentSection
-                    title={T.F}
-                    rows={data.items.payment || []}
+                  <UnbilledGroup
+                    title={T.U}
+                    T={T}
+                    open={!!openSec.U}
+                    onToggle={() => toggleSec("U")}
+                    subOpen={openSec}
+                    onToggleSub={(x) => toggleSec(x)}
+                    testing={data.items.unbilled_t || []}
+                    calibration={data.items.unbilled_c || []}
                     edit={edit}
-                    busy={busy}
-                    open={!!openSec.F}
-                    onToggle={() => toggleSec("F")}
                     onSaveAmount={saveAmount}
                     onSaveRow={saveRowField}
-                    onAdd={() => openForm("payment")}
-                    onFill={fillPay}
                   />
+                  <CustSection letter="E" title={T.E} rows={data.items.new || []} open={!!openSec.E} onToggle={() => toggleSec("E")} {...common} />
+                  <PaymentSection title={T.F} rows={data.items.payment || []} edit={edit} open={!!openSec.F} onToggle={() => toggleSec("F")} onSaveAmount={saveAmount} onSaveRow={saveRowField} />
                 </>
               );
             })()}

@@ -53,7 +53,7 @@ export function TopCards({ data, month, onJump, expected }) {
   const vTone = (k) => (vt(k) ? paceTone(((Number(sv.achieved?.[k]) || 0) / vt(k)) * 100, expected) : "");
   const T = sheetTitles(month);
   const sec = s.sections || {};
-  const sumRows = ["B", "C", "D", "U", "E", ...(sec.O?.rows ? ["O"] : [])].map((x) => {
+  const sumRows = ["B", "C", "D", "UT", "UC", "E", ...(sec.O?.rows ? ["O"] : [])].map((x) => {
     const v = sec[x] || { planned: 0, achieved: 0, rows: 0 };
     return [x, x === "O" ? "Other planned sales" : T[x].replace(/ \(done.*\)$/, ""), v];
   });
@@ -210,7 +210,7 @@ function NumInput({ value, onCommit, disabled, className, force, "aria-label": a
       onChange={(e) => setV(e.target.value)}
       onBlur={() => (force || (Number(v) || 0) !== (Number(value) || 0)) && onCommit(Number(v) || 0)}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className={clsx("h-7 w-24 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800", className)}
+      className={clsx("h-7 w-full min-w-0 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800", className)}
     />
   );
 }
@@ -307,7 +307,7 @@ function BreakdownRows({ r, letter, lead, ncols, showYtd }) {
 export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, open, onToggle, onSaveSplit, onSaveRow, onCreate }) {
   const cfg = SHEET_SECTIONS[letter];
   const blueKey = cfg.blueKey;
-  const showYtd = letter !== "E" && letter !== "U";
+  const showYtd = letter !== "E";
   const isE = letter === "E";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
@@ -426,7 +426,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
   // columns before the Testing column: + button, customer, [due date], [category]
   const lead = 2 + (dueCol ? 1 : 0) + (isE ? 1 : 0);
   const ncols = lead + VERT.length + 1 + (blueKey ? 1 : 0) + (showYtd ? 1 : 0) + 2;
-  const inpTxt = "h-7 w-full min-w-[110px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
+  const inpTxt = "h-7 w-full min-w-0 rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
   const selCls = "h-7 rounded border border-gray-300 bg-white px-1 text-xs dark:border-dark-500 dark:bg-dark-800";
 
   return (
@@ -436,7 +436,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
       count={rows.length}
       open={open}
       onToggle={onToggle}
-      note={dueCol ? "from Lead Management due dates" : letter === "D" ? "customers billed last month" : letter === "U" ? "samples booked earlier and not billed yet (from the Accounts unbilled items)" : ""}
+      note={dueCol ? "from Lead Management due dates" : letter === "D" ? "customers billed last month" : ""}
       totals={totals}
       actions={
         edit &&
@@ -449,7 +449,21 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
     >
       <Toolbar q={q} setQ={setQ} filter={filter} setFilter={setFilter} filters={filters} sort={sort} setSort={setSort} sorts={sorts} shown={list.length} total={rows.length} />
       <div className="max-h-[470px] overflow-auto">
-        <table className="w-full text-xs">
+        <table className="w-full table-fixed text-xs">
+          <colgroup>
+            <col style={{ width: 36 }} />
+            <col />
+            {dueCol && <col style={{ width: 92 }} />}
+            {isE && <col style={{ width: 96 }} />}
+            {VERT.map(([k]) => (
+              <col key={k} style={{ width: 92 }} />
+            ))}
+            <col style={{ width: 100 }} />
+            {blueKey && <col style={{ width: 100 }} />}
+            {showYtd && <col style={{ width: 100 }} />}
+            <col style={{ width: 100 }} />
+            <col style={{ width: "22%" }} />
+          </colgroup>
           <thead className="sticky top-0 z-10 bg-gray-200 text-[11px] uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">
             <tr>
               <th className={clsx(th, "w-8")} />
@@ -489,7 +503,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                 </td>
                 {VERT.map(([k, l]) => (
                   <td key={k} className={clsx(td, num, TONE.yellow)}>
-                    <input type="number" min="0" placeholder="0" aria-label={`Plan ${l}`} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} className="h-7 w-24 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800" />
+                    <input type="number" min="0" placeholder="0" aria-label={`Plan ${l}`} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} className="h-7 w-full min-w-0 rounded border border-amber-300 bg-white px-1.5 text-right text-xs dark:border-dark-500 dark:bg-dark-800" />
                   </td>
                 ))}
                 <td className={clsx(td, num, TONE.yellow, "font-semibold")}>{inr(draftTotal)}</td>
@@ -562,7 +576,7 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
                         {inrBlank(r.actual)}
                         {Number(r.actual_manual) === 1 && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-700">manual</span>}
                       </td>
-                      <td className={clsx(td, "min-w-[140px] text-gray-600")} title={r.remarks || ""}>
+                      <td className={clsx(td, "text-gray-600")} title={r.remarks || ""}>
                         {edit ? <TextCell value={r.remarks} onCommit={(v) => onSaveRow(r, { remarks: v })} className={inpTxt} /> : r.remarks}
                       </td>
                     </tr>
@@ -579,8 +593,8 @@ export function CustSection({ letter, title, rows, edit, openRow, setOpenRow, op
 }
 
 // ---------------------------------------------------------------------------------------------- F: payment
-export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onSaveRow, onAdd, onFill, busy }) {
-  const inpTxt = "h-7 w-full min-w-[110px] rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
+export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount, onSaveRow }) {
+  const inpTxt = "h-7 w-full min-w-0 rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("out");
@@ -644,20 +658,6 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
       onToggle={onToggle}
       note="outstanding from Complete Ledger"
       totals={totals}
-      actions={
-        edit && (
-          <>
-            {rows.length > 0 && (
-              <button onClick={onFill} disabled={busy} className="rounded-lg border border-white/60 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/10 disabled:opacity-50">
-                Fill empty plans with full outstanding
-              </button>
-            )}
-            <button onClick={onAdd} className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F3864] hover:bg-gray-100">
-              + Add row
-            </button>
-          </>
-        )
-      }
     >
       <Toolbar
         q={q}
@@ -687,7 +687,18 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
         total={rows.length}
       />
       <div className="max-h-[470px] overflow-auto">
-        <table className="w-full text-xs">
+        <table className="w-full table-fixed text-xs">
+          <colgroup>
+            <col />
+            <col style={{ width: 110 }} />
+            <col style={{ width: 104 }} />
+            <col style={{ width: 64 }} />
+            <col style={{ width: 150 }} />
+            <col style={{ width: 104 }} />
+            <col style={{ width: 110 }} />
+            <col style={{ width: 130 }} />
+            <col style={{ width: "20%" }} />
+          </colgroup>
           <thead className="sticky top-0 z-10 bg-gray-200 text-[11px] uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">
             <tr>
               <th className={th}>Customer</th>
@@ -740,7 +751,7 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
                   <td className={clsx(td, "max-w-[160px] truncate")} title={r.invoice_no || ""}>
                     {r.invoice_no}
                   </td>
-                  <td className={clsx(td, "min-w-[140px] text-gray-600")} title={r.remarks || ""}>
+                  <td className={clsx(td, "text-gray-600")} title={r.remarks || ""}>
                     {edit ? <TextCell value={r.remarks} onCommit={(v) => onSaveRow(r, { remarks: v })} className={inpTxt} /> : r.remarks}
                   </td>
                 </tr>
@@ -749,6 +760,160 @@ export function PaymentSection({ title, rows, edit, open, onToggle, onSaveAmount
           </tbody>
         </table>
       </div>
+    </SectionCard>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- E: Previous unbilled customers (Testing / Calibration)
+// 2026-12-02 (round 5): two sub-tables with their own + buttons, one Plan field per customer, no Environment. The unbilled value is the booked
+// value: Testing = the item's Total Price entered at TRF sample entry, Calibration = the booked inward value shared over its unbilled items.
+function UnbilledSub({ id, title, rows, open, onToggle, edit, onSaveAmount, onSaveRow }) {
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("value");
+  const list = useMemo(() => {
+    let l = rows;
+    if (q.trim()) l = l.filter((r) => String(r.customer_name || "").toLowerCase().includes(q.trim().toLowerCase()));
+    if (filter === "planned") l = l.filter((r) => Number(r.amount) > 0);
+    if (filter === "notplanned") l = l.filter((r) => !(Number(r.amount) > 0));
+    if (filter === "actual") l = l.filter((r) => Number(r.actual) > 0);
+    const by = {
+      value: (a, b) => (Number(b.ref_amount) || 0) - (Number(a.ref_amount) || 0),
+      name: (a, b) => String(a.customer_name).localeCompare(String(b.customer_name)),
+      plan: (a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0),
+      actual: (a, b) => (Number(b.actual) || 0) - (Number(a.actual) || 0),
+    }[sort];
+    return [...l].sort(by);
+  }, [rows, q, filter, sort]);
+  const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  const inpTxt = "h-7 w-full min-w-0 rounded border border-gray-300 bg-white px-1.5 text-xs dark:border-dark-500 dark:bg-dark-800";
+  return (
+    <div id={id} className="scroll-mt-20 border-t border-gray-200 dark:border-dark-500">
+      <div className="flex flex-wrap items-center gap-2 bg-[#2F5597] px-3 py-2 text-white">
+        <PlusBtn open={open} onClick={onToggle} title={open ? "Close" : "Open the customers"} />
+        <button type="button" onClick={onToggle} className="text-left text-sm font-semibold">
+          {title}
+        </button>
+        <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">
+          {rows.length} customer{rows.length === 1 ? "" : "s"}
+        </span>
+        <span className="ml-auto text-[11px] text-white/85">
+          Unbilled {inr(sum("ref_amount"))} · Planned {inr(sum("amount"))} · Actual {inr(sum("actual"))}
+        </span>
+      </div>
+      {open && (
+        <>
+          <Toolbar
+            q={q}
+            setQ={setQ}
+            filter={filter}
+            setFilter={setFilter}
+            filters={[
+              ["all", "All"],
+              ["planned", "Planned"],
+              ["notplanned", "Not planned yet"],
+              ["actual", "Billed this month"],
+            ]}
+            sort={sort}
+            setSort={setSort}
+            sorts={[
+              ["value", "Unbilled value (high first)"],
+              ["name", "Customer A-Z"],
+              ["plan", "Plan (high first)"],
+              ["actual", "Actual (high first)"],
+            ]}
+            shown={list.length}
+            total={rows.length}
+          />
+          <div className="max-h-[470px] overflow-auto">
+            <table className="w-full table-fixed text-xs">
+              <colgroup>
+                <col />
+                <col style={{ width: 130 }} />
+                <col style={{ width: 120 }} />
+                <col style={{ width: 120 }} />
+                <col style={{ width: "26%" }} />
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-gray-200 text-[11px] uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">
+                <tr>
+                  <th className={th}>Customer</th>
+                  <th className={clsx(th, "text-right")}>Plan (total)</th>
+                  <th className={clsx(th, "text-right")}>Unbilled value</th>
+                  <th className={clsx(th, "text-right")}>Actual this month</th>
+                  <th className={th}>Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-4 text-center text-gray-400">
+                      {rows.length ? "No customer matches the search / filter." : "No unbilled customers."}
+                    </td>
+                  </tr>
+                ) : (
+                  list.map((r) => (
+                    <tr key={r.id} className="border-t border-gray-100 dark:border-dark-600">
+                      <td className={clsx(td, "font-medium")}>
+                        {r.customer_name}
+                        {r.source === "auto" && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">auto</span>}
+                        {r.contact_person ? <div className="text-[10px] font-normal text-gray-400">{r.contact_person}</div> : null}
+                      </td>
+                      <td className={clsx(td, num, TONE.yellow)}>{edit ? <NumInput aria-label="Plan" value={r.amount} onCommit={(v) => onSaveAmount(r, v)} /> : inrBlank(r.amount)}</td>
+                      <td className={clsx(td, num, TONE.blue, "font-semibold")}>{inr(r.ref_amount)}</td>
+                      <td className={clsx(td, num, TONE.blue)}>{inrBlank(r.actual)}</td>
+                      <td className={clsx(td, "text-gray-600")} title={r.remarks || ""}>
+                        {edit ? <TextCell value={r.remarks} onCommit={(v) => onSaveRow(r, { remarks: v })} className={inpTxt} /> : r.remarks}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function UnbilledGroup({ title, T, open, onToggle, subOpen, onToggleSub, testing, calibration, edit, onSaveAmount, onSaveRow }) {
+  const sum = (rows, k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  const custCount = new Set([...testing, ...calibration].map((r) => r.customer_id || r.customer_name)).size;
+  const lines = [
+    ["Unbilled value", sum(testing, "ref_amount"), sum(calibration, "ref_amount"), TONE.blue],
+    ["Planned", sum(testing, "amount"), sum(calibration, "amount"), TONE.yellow],
+  ];
+  const actual = sum(testing, "actual") + sum(calibration, "actual");
+  const totals = (
+    <div className="overflow-x-auto border-b border-gray-200 dark:border-dark-500">
+      <table className="w-full text-xs">
+        <thead className="bg-gray-100 text-[11px] uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
+          <tr>
+            <th className={th}>Section total</th>
+            <th className={clsx(th, "text-right")}>Testing</th>
+            <th className={clsx(th, "text-right")}>Calibration</th>
+            <th className={clsx(th, "text-right")}>Total</th>
+            <th className={clsx(th, "text-right")}>Actual this month (LIMS)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map(([l, t, c, tone]) => (
+            <tr key={l} className="border-t border-gray-100 dark:border-dark-600">
+              <td className={clsx(td, "font-semibold")}>{l}</td>
+              <td className={clsx(td, num, tone)}>{inr(t)}</td>
+              <td className={clsx(td, num, tone)}>{inr(c)}</td>
+              <td className={clsx(td, num, tone, "font-semibold")}>{inr(t + c)}</td>
+              <td className={clsx(td, num, TONE.blue, "font-semibold")}>{l === "Planned" ? inr(actual) : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <SectionCard id="sheet-sec-U" title={title} count={custCount} open={open} onToggle={onToggle} note="samples booked earlier and not billed yet (from the Accounts unbilled items)" totals={totals}>
+      <UnbilledSub id="sheet-sec-UT" title={T.UT} rows={testing} open={!!subOpen.UT} onToggle={() => onToggleSub("UT")} edit={edit} onSaveAmount={onSaveAmount} onSaveRow={onSaveRow} />
+      <UnbilledSub id="sheet-sec-UC" title={T.UC} rows={calibration} open={!!subOpen.UC} onToggle={() => onToggleSub("UC")} edit={edit} onSaveAmount={onSaveAmount} onSaveRow={onSaveRow} />
     </SectionCard>
   );
 }

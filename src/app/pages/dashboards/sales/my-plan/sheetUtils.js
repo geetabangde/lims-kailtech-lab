@@ -32,7 +32,8 @@ export const SHEET_SECTIONS = {
   D: { blueKey: "last_month", blueLabel: "Last month", section: "billing" },
   E: { blueKey: null, blueLabel: null, section: "new" },
   O: { blueKey: "last_month", blueLabel: "Last month", section: "sales" },
-  U: { blueKey: "unbilled", blueLabel: "Unbilled value", section: "unbilled" },
+  UT: { blueKey: "unbilled", blueLabel: "Unbilled value", section: "unbilled_t" },
+  UC: { blueKey: "unbilled", blueLabel: "Unbilled value", section: "unbilled_c" },
 };
 
 export function sheetTitles(month) {
@@ -43,6 +44,8 @@ export function sheetTitles(month) {
     C: `C. Calibration due ${n.format("MMM YYYY")} (done ${n.subtract(12, "month").format("MMM YYYY")})`,
     D: "D. Last month's billing customers",
     U: "E. Previous unbilled customers",
+    UT: "E1. Previous unbilled customers in Testing",
+    UC: "E2. Previous unbilled customers in Calibration",
     E: "F. Additional planning",
     F: "G. Payment collection - outstanding customers",
     O: "Other planned sales (earlier table 3 - not in the management sheet)",
