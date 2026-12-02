@@ -793,7 +793,8 @@ function GateTab({ canSee }) {
 }
 
 // ---- EMAIL LOG TAB ----
-function EmailLogTab() {
+// endpoint / intro are optional: the standalone "Email Log" page (MyEmailLog.jsx) reuses this tab with /mis/my-email-log (own sent e-mails only).
+export function EmailLogTab({ endpoint = "/mis/email-log", intro = "Every report / invoice email sent from the LIMS: who sent it, to whom, what was attached and the result. Click a row for the full detail." }) {
   const [filters, setFilters] = useState({
     from: isoDate(new Date(Date.now() - 30 * 86400000)),
     to: isoDate(new Date()),
@@ -809,14 +810,14 @@ function EmailLogTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await axios.get("/mis/email-log", { params: filters });
+      const res = await axios.get(endpoint, { params: filters });
       setData(res.data?.data || null);
     } catch (e) {
       toast.error(e.response?.data?.message || "Could not load email log.");
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, endpoint]);
 
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -826,7 +827,7 @@ function EmailLogTab() {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-600">Every report / invoice email sent from the LIMS: who sent it, to whom, what was attached and the result. Click a row for the full detail.</p>
+      <p className="text-xs text-gray-600">{intro}</p>
       <div className="flex flex-wrap items-end gap-2 text-xs">
         <label>From<input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="block border rounded-lg p-1.5" /></label>
         <label>To<input type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="block border rounded-lg p-1.5" /></label>

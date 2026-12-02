@@ -1391,6 +1391,13 @@ const protectedRoutes = {
               }),
             },
             {
+              // Email Log (own sent e-mails) for users who send reports but cannot open the MIS e-mail tab (2026-12-02)
+              path: "mis-email-log",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/mis/MyEmailLog")).default,
+              }),
+            },
+            {
               // Standalone register retired from the menu (2026-11-24): old links go to Sales > Enquiry
               path: "enquiry-management",
               element: <Navigate to="/dashboards/sales/enquiry" replace />,

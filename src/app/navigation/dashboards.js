@@ -1,4 +1,4 @@
-import { HomeIcon } from "@heroicons/react/24/outline";
+import { HomeIcon, EnvelopeIcon } from "@heroicons/react/24/outline";
 import BtcIcon from "assets/nav-icons/btc.svg?react";
 import PersonalChartIcon from "assets/nav-icons/personal-chart.svg?react";
 import Statistic2Icon from "assets/nav-icons/statistic-2.svg?react";
@@ -68,6 +68,8 @@ const DASHBOARD_PERMISSION_RULES = {
     [369],
   "/dashboards/calibration-process/inward-entry-lab?caliblocation=site&calibacc=non nabl":
     [370],
+  // Email Log (own sent e-mails): everyone who may send / resend reports to customers (MIS: Action - Send / Resend Reports)
+  "/dashboards/mis-email-log": [498],
   "/dashboards/calibration-process/dispatch-list": [112],
   "/dashboards/calibration-process/dispatch-register": [112],
   "/dashboards/calibration-process/ulr-list": [110],
@@ -452,6 +454,13 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
         path: path(ROOT_DASHBOARDS, "/mis"),
         title: "MIS - Sample Flow",
         Icon: MapIcon,
+      },
+      {
+        id: "dashboards.mis-email-log",
+        type: NAV_TYPE_ITEM,
+        path: path(ROOT_DASHBOARDS, "/mis-email-log"),
+        title: "Email Log",
+        Icon: EnvelopeIcon,
       },
       // Standalone "Enquiry Management" link removed 2026-11-24: everything lives in Sales > Enquiry.
       {
