@@ -777,7 +777,7 @@ function GateTab({ canSee }) {
             {(d?.rows || []).map((g) => (
               <tr key={g.id} className="border-t">
                 <td className="px-2 py-1 font-mono">{g.id}</td><td className="px-2 py-1 whitespace-nowrap">{fmtDate(g.arrival)}{(String(g.arrival || "").match(/[ T](\d{2}:\d{2})/) || [])[1] ? <span className="block text-[10px] text-gray-500">{String(g.arrival).match(/[ T](\d{2}:\d{2})/)[1]}</span> : null}</td><td className="px-2 py-1">{g.custodian || "-"}</td>
-                <td className="px-2 py-1">{g.customer}</td><td className="px-2 py-1">{g.material}</td><td className="px-2 py-1">{g.quantity}</td><td className="px-2 py-1">{g.purpose}</td>
+                <td className="px-2 py-1">{g.customer}</td><td className="px-2 py-1">{g.material}</td><td className="px-2 py-1 whitespace-nowrap">{g.quantity}{g.unit ? ` ${g.unit}` : ""}</td><td className="px-2 py-1">{g.purpose}</td>
                 <td className="px-2 py-1">{g.booked ? <Badge cls={colour.booked}>Booked</Badge> : <Badge cls={colour[g.colour]}>{g.age_days === 0 ? `${g.age_hours} hrs` : `${g.age_days} days`}</Badge>}</td>
                 <td className="px-2 py-1">{g.booked
                   ? <span className="font-mono text-[11px] text-sky-900" title="LRN found for the same customer, booked within 14 days of this arrival">LRN: {g.lrn}</span>

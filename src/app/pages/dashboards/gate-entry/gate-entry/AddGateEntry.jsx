@@ -14,6 +14,7 @@ export default function AddGateEntry() {
     purpose: "",
     description: "",
     quantity: "",
+    unit: "Nos",
     source: "",
   });
   const [purposes, setPurposes] = useState([]);
@@ -90,7 +91,8 @@ export default function AddGateEntry() {
         purpose: Number(formData.purpose),
         description: formData.description,
         source: formData.source,
-        quantity: formData.quantity
+        quantity: formData.quantity,
+        unit: formData.unit,
       };
 
       const response = await axios.post("/gate-entry/add-gate-entry", payload); // token attached via interceptor
@@ -194,13 +196,25 @@ export default function AddGateEntry() {
           </div>
 
           <div>
-            <Input
-              label="Quantity"
-              name="quantity"
-              placeholder="Quantity"
-              value={formData.quantity}
-              onChange={handleChange}
-            />
+            <label className="block text-sm font-medium">Quantity</label>
+            <div className="flex gap-2">
+              <Input
+                name="quantity"
+                placeholder="Quantity"
+                value={formData.quantity}
+                onChange={handleChange}
+              />
+              <select
+                name="unit"
+                value={formData.unit}
+                onChange={handleChange}
+                className="h-9 rounded-md border border-gray-300 px-2 text-sm dark:border-dark-500 dark:bg-dark-900"
+              >
+                {["Nos", "Kg", "Gram", "Ton", "Ltr", "Mtr", "Bags", "Box", "Set", "Pkt"].map((u) => (
+                  <option key={u} value={u}>{u}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="md:col-span-2 space-y-4">

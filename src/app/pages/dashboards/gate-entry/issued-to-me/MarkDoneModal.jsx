@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 import axios from "utils/axios";
 import { toast } from "sonner";
@@ -7,6 +7,9 @@ import ReactSelect from "react-select";
 
 export function MarkDoneModal({ isOpen, onClose, gateEntry, onUpdate }) {
   const [loading, setLoading] = useState(false);
+  // 2026-12-02: the TRF drop-down menu is drawn outside the dialog; a click on it counted as a click outside and closed the whole window
+  // (Gate Entry could not be completed / had to be done twice). While the menu is open (and for a moment after) the dialog ignores outside clicks.
+  const menuOpenRef = useRef(false);
   const [fetchingData, setFetchingData] = useState(false);
   const [trfs, setTrfs] = useState([]);
   const [selectedTrfs, setSelectedTrfs] = useState([]);
@@ -71,7 +74,17 @@ export function MarkDoneModal({ isOpen, onClose, gateEntry, onUpdate }) {
       }
 
       // Adjust endpoint to match your update item status API if needed
-      const response = await axios.post(`/gate-entry/update-gate-entry`, payload);
+      const send = () => axios.post(`/gate-entry/update-gate-entry`, payload);
+      let response;
+      try {
+        response = await send();
+      } catch (firstErr) {
+        // the update is safe to repeat; retry once after a short pause when the server / connection hiccups (5xx or no answer)
+        const code = firstErr?.response?.status;
+        if (code && code < 500) throw firstErr;
+        await new Promise((r) => setTimeout(r, 900));
+        response = await send();
+      }
 
       if (
         response.data.status === true ||
@@ -99,7 +112,7 @@ export function MarkDoneModal({ isOpen, onClose, gateEntry, onUpdate }) {
 
   return (
     <Transition appear show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-100" onClose={onClose}>
+      <Dialog as="div" className="relative z-100" onClose={() => { if (menuOpenRef.current || loading) return; onClose(); }}>
         <Transition.Child
           as={Fragment}
           enter="ease-out duration-300"
@@ -177,6 +190,8 @@ export function MarkDoneModal({ isOpen, onClose, gateEntry, onUpdate }) {
                         value={selectedTrfs}
                         onChange={setSelectedTrfs}
                         placeholder={fetchingData ? "Loading TRFs..." : "Select TRFs"}
+                        onMenuOpen={() => { menuOpenRef.current = true; }}
+                        onMenuClose={() => setTimeout(() => { menuOpenRef.current = false; }, 400)}
                         menuPortalTarget={document.body}
                         styles={{
                           control: (base) => ({

@@ -56,7 +56,7 @@ export const columns = [
   columnHelper.accessor("quantity", {
     id: "quantity",
     header: "Quantity",
-    cell: (info) => info.getValue() || " ",
+    cell: (info) => info.getValue() ? `${info.getValue()}${info.row.original.unit ? " " + info.row.original.unit : ""}` : " ",
   }),
 
   // ✅ Source
