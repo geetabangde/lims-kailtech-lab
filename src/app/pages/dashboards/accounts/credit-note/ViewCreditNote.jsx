@@ -47,14 +47,33 @@ function printCreditNote(templateProps, withLH, logoSrc, pageTitle) {
 <body>${bodyHtml}</body>
 </html>`;
 
-  const win = window.open("", "_blank", "width=900,height=700");
-  if (!win) { toast.error("Pop-up blocked — please allow pop-ups and try again."); return; }
-  win.document.open();
-  win.document.write(full);
-  win.document.close();
-  win.onafterprint = () => { try { win.close(); } catch (e) { void e; } };
-  win.onload = () => { win.focus(); win.print(); };
-  setTimeout(() => { try { win.focus(); win.print(); } catch (e) { void e; } }, 800);
+  // 2026-12-02: print through a hidden frame instead of a pop-up window - a blocked pop-up looked like "the PDF is not generated".
+  // The print dialog opens once the logo / QR / signature images have loaded (or after 4 seconds at most).
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(frame);
+  const fdoc = frame.contentWindow.document;
+  fdoc.open();
+  fdoc.write(full);
+  fdoc.close();
+  const oldTitle = document.title;
+  document.title = safeTitle; // the browser proposes the page title as the PDF file name
+  const cleanup = () => {
+    document.title = oldTitle;
+    setTimeout(() => frame.remove(), 1000);
+  };
+  const waits = Array.from(fdoc.images || []).map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })));
+  Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (e) {
+      toast.error("Could not open the print dialog - please try again.");
+      void e;
+    }
+    cleanup();
+  });
 }
 
 
