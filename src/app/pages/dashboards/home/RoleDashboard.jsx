@@ -189,6 +189,39 @@ export function InstrumentCards({ due, returns, title }) {
   );
 }
 
+// Department pending e-signatures: shows whose signature is waiting. The Approve Signature page lists only the signed-in user's own.
+function SignatureDetails({ onClose }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    let live = true;
+    axios
+      .get("/dashboard/card-details", { params: { type: "esignature", scope: "dept" } })
+      .then((r) => { if (live) setRows(r.data?.data || []); })
+      .catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, []);
+  return (
+    <Modal title="Department - pending e-signatures" onClose={onClose}>
+      <p className="mb-3 text-xs text-gray-500">Each person approves their own signatures on the Approve Signature page (current financial year).</p>
+      {rows === null ? (
+        <p className="py-6 text-center text-sm text-gray-500">Loading...</p>
+      ) : (
+        <SimpleTable
+          columns={[
+            { key: "lrn", label: "LRN" },
+            { key: "brn", label: "BRN" },
+            { key: "customer", label: "Customer" },
+            { key: "product", label: "Product" },
+            { key: "person", label: "Waiting for" },
+            { key: "allotted", label: "Since", render: (r) => fmt(r.allotted) },
+          ]}
+          rows={rows}
+        />
+      )}
+    </Modal>
+  );
+}
+
 function ExistingCard({ title, value, href, tone, hint }) {
   return <StatCard title={title} value={value} href={href} tone={tone} hint={hint} />;
 }
@@ -196,6 +229,7 @@ function ExistingCard({ title, value, href, tone, hint }) {
 export function RoleDashboard({ data }) {
   const role = data?.role_dashboard || {};
   const [spec, setSpec] = useState(null);
+  const [showSig, setShowSig] = useState(false);
   const ind = role.individual || {};
   const dep = role.department || null;
   const dt = data?.department_tasks || {};
@@ -221,13 +255,14 @@ export function RoleDashboard({ data }) {
             {dt.hod_review && <ExistingCard title="Pending for HOD review" value={dt.hod_review.reports} href="/dashboards/action-items/review-by-hod" tone="indigo" />}
             {dt.qa_review_hod && <ExistingCard title="Pending for QA review" value={dt.qa_review_hod.reports} href="/dashboards/action-items/review-by-qa" tone="red" />}
             <ExistingCard title="Pending for upload report" value={dep.upload_report} href="/dashboards/action-items/pending-upload-reports" tone="red" />
-            <ExistingCard title="Pending e-signature" value={dep.esignature} href="/dashboards/approvals/approve-signature" tone="indigo" hint="Department - open the signature list" />
+            <StatCard title="Pending e-signature" value={dep.esignature} tone="indigo" hint="Department - click to see whose" onClick={() => setShowSig(true)} />
             <IndentCards indent={dep.indent} scope="dept" />
           </Section>
           <InstrumentCards title="Department Instruments" due={data?.instruments_due} returns={role.returns_dept} />
         </>
       )}
       {spec && <SampleDetails spec={spec} onClose={() => setSpec(null)} />}
+      {showSig && <SignatureDetails onClose={() => setShowSig(false)} />}
     </div>
   );
 }
