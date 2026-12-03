@@ -30,7 +30,11 @@ export default function AddGateEntry() {
         const response = await axios.get("/people/get-specific-purpose-list");
         if (response.data.status && Array.isArray(response.data.data)) {
           setPurposes(
-            response.data.data.map((p) => ({ value: p.id, label: p.name }))
+            // 2026-12-03 (Rutuja): the Add form offers only Testing (1) and Calibration (2).
+            // The shared purpose list and old gate entries are unchanged.
+            response.data.data
+              .filter((p) => [1, 2].includes(Number(p.id)))
+              .map((p) => ({ value: p.id, label: p.name }))
           );
         }
       } catch (err) {
