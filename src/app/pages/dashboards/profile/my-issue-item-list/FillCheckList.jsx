@@ -36,7 +36,13 @@ export default function FillCheckList() {
 
       if (res.data?.status) {
         setMatrixList(res.data.itemChecklist || []);
-        setGeneralList(res.data.generalChecklist || []);
+        // Quantity filled when the item was issued (read-only here) is shown and saved with the checklist
+        setGeneralList(
+          (res.data.generalChecklist || []).map((r) => ({
+            ...r,
+            quantity: r.quantity || r.issued_qty || r.qty || "",
+          }))
+        );
         setInstruments(res.data.artifactsDropdown || []);
       } else {
         toast.error(res.data?.message || "Failed to load checklists");

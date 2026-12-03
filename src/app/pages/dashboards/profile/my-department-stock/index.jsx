@@ -35,6 +35,11 @@ import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
 
 const isSafari = getUserAgentBrowser() === "Safari";
 
+// Stable references: a new `grouping` array on every render makes the table re-group all stock rows
+// (about 0.4 s for 8,700 rows) on every click, keystroke and "+" - this is what made the page hang.
+const GROUPING = ["idno"];
+const DEFAULT_COLUMN = { aggregationFn: (colId, leafRows) => leafRows[0]?.getValue(colId) };
+
 // PHP: $permissions → stored in localStorage after login
 function usePermissions() {
   return localStorage.getItem("userPermissions")?.split(",").map(Number) || [];
@@ -89,7 +94,12 @@ function renderGroupCell(row, leaves, cell, colId) {
     const units = [...new Set(items.map((i) => i.units).filter(Boolean))];
     return <span title="Total of all batches">{`${parseFloat(total.toFixed(3))} ${units.length === 1 ? units[0] : ""}`.trim()}</span>;
   }
-  if (colId === "edit") return null;
+  if (colId === "edit") {
+    // A product with a single batch can be edited straight from its row (no "+" needed); with several batches edit each batch after "+".
+    if (n !== 1) return null;
+    const editCell = first.getVisibleCells().find((c) => c.column.id === "edit");
+    return editCell ? flexRender(editCell.column.columnDef.cell, editCell.getContext()) : null;
+  }
   // type / idno / category / critical: same for every batch of the product
   const leafCell = first.getVisibleCells().find((c) => c.column.id === colId);
   return leafCell ? flexRender(leafCell.column.columnDef.cell, leafCell.getContext()) : null;
@@ -176,7 +186,7 @@ export default function MyDepartmentStock() {
       columnVisibility,
       columnPinning,
       tableSettings,
-      grouping: ["idno"],
+      grouping: GROUPING,
       // while searching, open every product so the matching batch is visible
       expanded: globalFilter ? true : expanded,
     },
@@ -184,7 +194,7 @@ export default function MyDepartmentStock() {
     groupedColumnMode: false,
     paginateExpandedRows: false,
     autoResetExpanded: false,
-    defaultColumn: { aggregationFn: (colId, leafRows) => leafRows[0]?.getValue(colId) },
+    defaultColumn: DEFAULT_COLUMN,
     meta: {
       openEditModal: (id) => setEditModal({ show: true, id }),
       updateData: (rowIndex, columnId, value) => {
