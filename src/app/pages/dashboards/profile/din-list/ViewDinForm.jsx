@@ -129,6 +129,8 @@ export default function ViewDinForm() {
   // Helpers to parse date safely
   const safeDate = (dateStr) => {
     if (!dateStr) return "";
+    // The API already sends dd/mm/yyyy; dayjs() would read it as mm/dd/yyyy (03/12 -> 12/03).
+    if (typeof dateStr === "string" && dateStr.includes("/")) return dateStr;
     const parsed = dayjs(dateStr);
     if (parsed.isValid()) {
       return parsed.format("DD/MM/YYYY");
