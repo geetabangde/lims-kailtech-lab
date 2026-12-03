@@ -206,6 +206,7 @@ export function RoleDashboard({ data }) {
         <SampleCards type="testing" cards={ind.testing} scope="me" open={setSpec} />
         <SampleCards type="calibration" cards={ind.calibration} scope="me" open={setSpec} />
         <IndentCards indent={ind.indent} scope="me" />
+        <ExistingCard title="Pending e-signature (mine)" value={data?.individual_tasks?.esignature?.pending ?? 0} href="/dashboards/approvals/approve-signature" tone="indigo" hint="Signatures waiting for you" />
       </Section>
       <InstrumentCards title={isHod ? "My Instruments" : "Instruments"} due={data?.instruments_due} returns={role.returns_me} />
 
