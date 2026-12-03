@@ -51,17 +51,14 @@ export default function Home() {
   const layout = role?.layout || "default";
 
   // Chemist / engineer (staff) and HOD: role-wise dashboard. No Birthdays, no Calibration section,
-  // no Calibration BRN Status, no Report Chemist Due, no MIS card.
+  // no BRN Status panels, no Notifications, no Report Chemist Due, no MIS card.
   if (layout === "staff" || layout === "hod") {
     return (
       <Page title="Homepage">
         <div className="transition-content mt-5 min-h-screen w-full lg:mt-7 px-4 sm:px-4">
           <MOMTasks data={dashboardData?.mom_tasks} />
           <RoleDashboard data={dashboardData} />
-          <BrnStatusPanels hideCalibration />
-          <div className="mt-4 grid grid-cols-12 gap-4 sm:mt-5 sm:gap-5 lg:mt-6 lg:gap-6">
-            <NotificationTable data={dashboardData?.notifications} />
-          </div>
+          {/* 2026-12-03: BRN status panels and Notifications are only for management and Dharmendra sir */}
         </div>
       </Page>
     );
