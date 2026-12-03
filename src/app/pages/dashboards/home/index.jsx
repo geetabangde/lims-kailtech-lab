@@ -10,7 +10,7 @@ import { ReportChemistsTable } from "./ReportChemistsTable";
 import { TaskStatistics } from "./TaskStatistics";
 import { BrnStatusPanels } from "./BrnStatusPanels";
 import { MOMTasks } from "./MOMTasks";
-import { RoleDashboard, InstrumentCards } from "./RoleDashboard";
+import { RoleDashboard, InstrumentCards, DirectorCards } from "./RoleDashboard";
 import { useEffect, useState } from "react";
 import axios from "utils/axios";
 
@@ -59,6 +59,22 @@ export default function Home() {
           <MOMTasks data={dashboardData?.mom_tasks} />
           <RoleDashboard data={dashboardData} />
           {/* 2026-12-03: BRN status panels and Notifications are only for management and Dharmendra sir */}
+        </div>
+      </Page>
+    );
+  }
+
+  // Dharmendra sir (director): cards instead of tables, no BRN panels, no Birthdays (2026-12-03).
+  if (layout === "director") {
+    return (
+      <Page title="Homepage">
+        <div className="transition-content mt-5 min-h-screen w-full lg:mt-7 px-4 sm:px-4">
+          <MOMTasks data={dashboardData?.mom_tasks} />
+          <div className="w-full mt-6 px-4 sm:px-4">
+            <InstrumentCards title="Instruments" due={dashboardData?.instruments_due} returns={role?.returns_me} />
+            <DirectorCards data={dashboardData} />
+          </div>
+          <TaskStatistics data={dashboardData} />
         </div>
       </Page>
     );

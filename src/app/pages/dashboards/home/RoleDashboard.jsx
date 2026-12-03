@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "utils/axios";
+import { NotificationTable } from "./NotificationTable";
 
 const TONES = {
   indigo: "text-indigo-600",
@@ -36,7 +37,7 @@ function Section({ title, children }) {
   );
 }
 
-function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose, children }) {
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="max-h-[85vh] w-full max-w-4xl overflow-hidden rounded-lg bg-white shadow-xl dark:bg-dark-800" onClick={(e) => e.stopPropagation()}>
@@ -56,7 +57,7 @@ const fmt = (v) => {
   return Number.isNaN(d.getTime()) ? String(v).slice(0, 10) : d.toLocaleDateString("en-GB");
 };
 
-function SimpleTable({ columns, rows }) {
+export function SimpleTable({ columns, rows }) {
   if (!rows.length) return <p className="py-6 text-center text-sm text-gray-500">Nothing to show.</p>;
   return (
     <table className="w-full text-left text-sm">
@@ -228,5 +229,41 @@ export function RoleDashboard({ data }) {
       )}
       {spec && <SampleDetails spec={spec} onClose={() => setSpec(null)} />}
     </div>
+  );
+}
+
+// Dharmendra sir: the old tables become cards; a click opens the details.
+export function DirectorCards({ data }) {
+  const [view, setView] = useState(null);
+  const due = Array.isArray(data?.report_chemist_due) ? data.report_chemist_due : [];
+  const notes = Array.isArray(data?.notifications) ? data.notifications : [];
+  return (
+    <>
+      <Section title="Reports and Notifications">
+        <StatCard title="Report Chemist Due In 5 Days" value={due.length} tone="amber" hint="Interim / long term reports due" onClick={() => setView("due")} />
+        <StatCard title="Notifications" value={notes.length} tone="indigo" hint="Click to see all" onClick={() => setView("notes")} />
+      </Section>
+      {view === "due" && (
+        <Modal title="Report Chemist Due In 5 Days" onClose={() => setView(null)}>
+          <SimpleTable
+            columns={[
+              { key: "lrn", label: "LRN" },
+              { key: "parameter_name", label: "Parameter" },
+              { key: "interim_yes", label: "Interim (yes)" },
+              { key: "interim_no", label: "Interim (no)" },
+              { key: "longterm", label: "Long term" },
+            ]}
+            rows={due}
+          />
+        </Modal>
+      )}
+      {view === "notes" && (
+        <Modal title={`Notifications (${notes.length})`} onClose={() => setView(null)}>
+          <div className="grid grid-cols-1">
+            <NotificationTable data={notes} />
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
