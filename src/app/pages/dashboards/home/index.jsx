@@ -69,7 +69,10 @@ export default function Home() {
 
   // Dharmendra sir (director): the classic full page without Birthdays. Ruby / Sushil (management): the classic page with Birthdays.
   // Both get the two instrument cards on top. Everybody else (layout "default") sees exactly today's page.
-  const showBirthdays = layout !== "director";
+  // Birthdays: Ruby / Sushil / Lab Head only. BRN panels + Notifications: management and Dharmendra only
+  // (everybody else on the classic page, "default", loses them - user decision 2026-12-03).
+  const showBirthdays = layout === "management";
+  const showPanels = layout === "director" || layout === "management";
   const extraCards = layout === "director" || layout === "management";
 
   return (
@@ -82,9 +85,9 @@ export default function Home() {
           </div>
         )}
         <TaskStatistics data={dashboardData} />
-        <BrnStatusPanels />
+        {showPanels && <BrnStatusPanels />}
         <div className="mt-4 grid grid-cols-12 gap-4 sm:mt-5 sm:gap-5 lg:mt-6 lg:gap-6">
-          <NotificationTable data={dashboardData?.notifications} />
+          {showPanels && <NotificationTable data={dashboardData?.notifications} />}
           <PendingInstrumentsTable data={dashboardData?.pending_instruments} />
           <div className="col-span-12 flex flex-col gap-4 sm:gap-5 lg:gap-6">
             <MasterInstrumentsTable />
