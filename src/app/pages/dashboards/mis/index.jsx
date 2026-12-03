@@ -1,5 +1,6 @@
 // MIS Phase 1 - Sample Flow Tracker (read-only) + TAT Master. Server: MisController (management only).
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { Navigate } from "react-router-dom";
 import axios from "utils/axios";
 import { toast } from "sonner";
 import { Page } from "components/shared/Page";
@@ -1153,6 +1154,10 @@ export default function MisSampleFlow() {
     setView(v);
     try { localStorage.setItem("mis_view", v); } catch { /* ignore */ }
   };
+  // Dashboard Management 2026-12-03: chemists / engineers (staff layout) do not get MIS
+  if (localStorage.getItem("dashboardLayout") === "staff") {
+    return <Navigate to="/dashboards/home" replace />;
+  }
   if (view === "classic" && isManagement) {
     return (
       <>

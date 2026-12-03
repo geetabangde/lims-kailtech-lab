@@ -5,7 +5,7 @@ import Select from "react-select";
 import { Button } from "components/ui";
 import axios from "utils/axios";
 
-export function BrnStatusPanels() {
+export function BrnStatusPanels({ hideCalibration = false } = {}) {
   const [customers, setCustomers] = useState([]);
   
   const [calibSearch, setCalibSearch] = useState({
@@ -63,6 +63,8 @@ export function BrnStatusPanels() {
   return (
     <div className="flex flex-col gap-6 w-full mb-8">
       {/* Calibration Brn Status */}
+      {!hideCalibration && (
+      <>
       <Card className="w-full">
         <div className="border-b border-gray-200 dark:border-dark-600 px-4 py-3 flex justify-between items-center bg-gray-50 dark:bg-dark-800 rounded-t-lg">
           <h3 className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Calibration Brn Status</h3>
@@ -150,7 +152,8 @@ export function BrnStatusPanels() {
           </div>
         </div>
       </Card>
-
+      </>
+      )}
       {/* Testing Brn Status */}
       <Card className="w-full">
         <div className="border-b border-gray-200 dark:border-dark-600 px-4 py-3 flex justify-between items-center bg-gray-50 dark:bg-dark-800 rounded-t-lg">

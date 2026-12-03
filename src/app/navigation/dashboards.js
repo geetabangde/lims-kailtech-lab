@@ -2196,10 +2196,14 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
     ],
   };
 
+  // Dashboard Management 2026-12-03: chemists / engineers (staff layout) do not see MIS
+  const hideMis = localStorage.getItem("dashboardLayout") === "staff";
   return {
     ...dashboardsConfig,
     childs: filterDashboardItemsByPermissions(
-      dashboardsConfig.childs,
+      dashboardsConfig.childs.filter(
+        (c) => !(hideMis && c.id === "dashboards.mis"),
+      ),
       permissions,
     ),
   };
