@@ -1,5 +1,6 @@
 
 import { Input } from "components/ui";
+import { useState } from "react";
 import ReactSelect from "react-select";
 import CreatableSelect from "react-select/creatable";
 
@@ -20,6 +21,26 @@ function Instrument({
     }
     return [];
   };
+  // Typed text in Discipline / Group is kept when the user clicks away
+  // (react-select Creatable normally needs Enter, so typed values were lost on Save).
+  const [typed, setTyped] = useState({ discipline: "", groups: "" });
+  const commitTyped = (field) => {
+    const text = (typed[field] || "").trim();
+    if (!text) return;
+    const current = toValueArray(formData[field]);
+    if (!current.includes(text)) {
+      handleMultiSelectChange(
+        [...current, text].map((v) => ({ value: v, label: v })),
+        field,
+      );
+    }
+    setTyped((prev) => ({ ...prev, [field]: "" }));
+  };
+  const toSelected = (field, options) =>
+    toValueArray(formData[field]).map((v) => {
+      const opt = options.find((o) => o.value === v);
+      return { value: v, label: opt ? opt.label : v };
+    });
   return (
     <>
       <div>
@@ -92,7 +113,12 @@ function Instrument({
           isMulti
           name="discipline"
           options={disciplineOptions}
-          value={toValueArray(formData.discipline).map((v) => ({ value: v, label: v }))}
+          value={toSelected("discipline", disciplineOptions)}
+          inputValue={typed.discipline}
+          onInputChange={(val, meta) => {
+            if (meta.action === "input-change") setTyped((p) => ({ ...p, discipline: val }));
+          }}
+          onBlur={() => commitTyped("discipline")}
           onChange={(selected) => handleMultiSelectChange(selected, "discipline")}
           placeholder="Select Discipline"
           className={errors.discipline ? "react-select-error" : ""}
@@ -110,7 +136,12 @@ function Instrument({
           isMulti
           name="groups"
           options={groupOptions}
-          value={toValueArray(formData.groups).map((v) => ({ value: v, label: v }))}
+          value={toSelected("groups", groupOptions)}
+          inputValue={typed.groups}
+          onInputChange={(val, meta) => {
+            if (meta.action === "input-change") setTyped((p) => ({ ...p, groups: val }));
+          }}
+          onBlur={() => commitTyped("groups")}
           onChange={(selected) => handleMultiSelectChange(selected, "groups")}
           placeholder="Select Group"
           className={errors.groups ? "react-select-error" : ""}

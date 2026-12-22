@@ -95,8 +95,19 @@ export default function EditCalibrationInstrumnet() {
   const [priceLists, setPriceLists] = useState([]);
   const [sopOptions, setSopOptions] = useState([]);
   const [standardOptions, setStandardOptions] = useState([]);
-  const [disciplineOptions] = useState([]);
+  const [disciplineOptions, setDisciplineOptions] = useState([]);
   const [groupOptions] = useState([]);
+
+  // Discipline master list (stored value = discipline name, as in existing records)
+  useEffect(() => {
+    axios
+      .get("/calibrationoperations/get-disciplines")
+      .then((res) => {
+        const rows = Array.isArray(res?.data?.data) ? res.data.data : [];
+        setDisciplineOptions(rows.map((d) => ({ label: d.name, value: d.name })));
+      })
+      .catch(() => {});
+  }, []);
   const [subcategoryOne, setSubcategoryOne] = useState([]);
   const [subcategoryTwo, setSubcategoryTwo] = useState([]);
   const [formateOptions, setFormateOptions] = useState([]);
