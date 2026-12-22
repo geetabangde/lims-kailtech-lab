@@ -1,3 +1,4 @@
+import { labBase } from "../labBase";
 import { useState, useEffect } from 'react';
 import { Button, Card, Input } from 'components/ui';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -73,7 +74,7 @@ const UncertaintyMatrixForm = () => {
     if (!fid || !cid) {
       toast.error('Missing required parameters (fid or cid). Redirecting...');
       setTimeout(() => {
-        navigate('/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail');
+        navigate(`${labBase()}/maintenance-equipment-history/validity-detail`);
       }, 2000);
     }
   }, [fid, cid, navigate]);
@@ -133,7 +134,7 @@ const UncertaintyMatrixForm = () => {
     if (cid) params.append('cid', cid);
     if (labId) params.append('labId', labId);
     
-    navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail?${params.toString()}`);
+    navigate(`${labBase()}/maintenance-equipment-history/validity-detail?${params.toString()}`);
   };
 
   // Function to handle form submission
@@ -250,7 +251,7 @@ const UncertaintyMatrixForm = () => {
               <Button
                 className="mt-4"
                 color="primary"
-                onClick={() => navigate('/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail')}
+                onClick={() => navigate(`${labBase()}/maintenance-equipment-history/validity-detail`)}
               >
                 Go Back
               </Button>

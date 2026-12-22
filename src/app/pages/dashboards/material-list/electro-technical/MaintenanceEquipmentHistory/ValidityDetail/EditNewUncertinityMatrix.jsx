@@ -1,3 +1,4 @@
+import { labBase } from "../labBase";
 import { useState, useEffect } from "react";
 import { Button, Card, Input } from "../../../../../../../components/ui";
 import { useNavigate, useLocation } from "react-router";
@@ -241,7 +242,7 @@ const EditNewUncertaintyMatrix = () => {
     if (urlParams.labId) params.append("labId", urlParams.labId);
 
     navigate(
-      `/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail?${params.toString()}`,
+      `${labBase()}/maintenance-equipment-history/validity-detail?${params.toString()}`,
     );
   };
 

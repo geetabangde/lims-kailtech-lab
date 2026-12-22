@@ -1,3 +1,4 @@
+import { labBase } from "./labBase";
 import { useState, useEffect } from 'react';
 import { ChevronDown, ArrowLeft } from 'lucide-react';
 import { Button } from 'components/ui';
@@ -121,11 +122,11 @@ export default function EditMasterValidity() {
   // Function to handle back navigation with params
   const handleBackNavigation = () => {
     if (fid && labId) {
-      navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${fid}&labId=${labId}`);
+      navigate(`${labBase()}/maintenance-equipment-history?fid=${fid}&labId=${labId}`);
     } else if (fid) {
-      navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${fid}`);
+      navigate(`${labBase()}/maintenance-equipment-history?fid=${fid}`);
     } else {
-      navigate('/dashboards/material-list/electro-technical/maintenance-equipment-history');
+      navigate(`${labBase()}/maintenance-equipment-history`);
     }
   };
 

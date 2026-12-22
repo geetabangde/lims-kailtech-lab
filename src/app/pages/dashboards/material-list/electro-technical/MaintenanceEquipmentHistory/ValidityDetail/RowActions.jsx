@@ -1,5 +1,6 @@
 
 // RowActions.js
+import { labBase } from "../labBase";
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { ConfirmModal } from "components/shared/ConfirmModal";
@@ -66,11 +67,11 @@ export function RowActions({ row, table }) {
     
     if (fromUncertaintyTable) {
       navigate(
-        `/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail/edit-new-uncertinity-master-matrix?${queryParams.toString()}`
+        `${labBase()}/maintenance-equipment-history/validity-detail/edit-new-uncertinity-master-matrix?${queryParams.toString()}`
       );
     } else {
       navigate(
-        `/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail/edit-new-master-matrix?${queryParams.toString()}`
+        `${labBase()}/maintenance-equipment-history/validity-detail/edit-new-master-matrix?${queryParams.toString()}`
       );
     }
   };

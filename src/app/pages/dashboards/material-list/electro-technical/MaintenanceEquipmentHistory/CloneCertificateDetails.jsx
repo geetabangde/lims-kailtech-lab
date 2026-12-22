@@ -1,3 +1,4 @@
+import { labBase } from "./labBase";
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'utils/axios';
@@ -99,9 +100,9 @@ const CloneCertificateDetails = () => {
 
   const handleBackClick = () => {
     if (fid && labId) {
-      navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${fid}&labId=${labId}`);
+      navigate(`${labBase()}/maintenance-equipment-history?fid=${fid}&labId=${labId}`);
     } else {
-      navigate("/dashboards/material-list/electro-technical/maintenance-equipment-history");
+      navigate(`${labBase()}/maintenance-equipment-history`);
     }
   };
 
@@ -232,9 +233,9 @@ const CloneCertificateDetails = () => {
 
         setTimeout(() => {
           if (fid && labId) {
-            navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${fid}&labId=${labId}`);
+            navigate(`${labBase()}/maintenance-equipment-history?fid=${fid}&labId=${labId}`);
           } else {
-            navigate("/dashboards/material-list/electro-technical/maintenance-equipment-history");
+            navigate(`${labBase()}/maintenance-equipment-history`);
           }
         }, 1500);
       } else {

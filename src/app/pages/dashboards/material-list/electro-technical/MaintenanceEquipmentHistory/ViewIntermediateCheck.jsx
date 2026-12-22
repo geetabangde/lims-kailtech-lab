@@ -1,3 +1,4 @@
+import { labBase } from "./labBase";
 import {
   flexRender,
   getCoreRowModel,
@@ -251,7 +252,7 @@ export default function ViewIntermediateCheck() {
             onClick={() => {
               // ✅ labId removed from URL
               navigate(
-                `/dashboards/material-list/electro-technical/maintenance-equipment-history/view-planner?index=${row.original.index}&fid=${fid}&cid=${cid}`
+                `${labBase()}/maintenance-equipment-history/view-planner?index=${row.original.index}&fid=${fid}&cid=${cid}`
               );
             }}
             className="px-3 py-1 bg-green-500 text-white rounded text-xs hover:bg-green-600 transition-colors"
@@ -263,7 +264,7 @@ export default function ViewIntermediateCheck() {
             onClick={() => {
               // ✅ labId removed from URL
               navigate(
-                `/dashboards/material-list/electro-technical/maintenance-equipment-history/edit-imc?index=${row.original.index}&fid=${fid}&cid=${cid}`
+                `${labBase()}/maintenance-equipment-history/edit-imc?index=${row.original.index}&fid=${fid}&cid=${cid}`
               );
             }}
             className="px-3 py-1 bg-orange-500 text-white rounded text-xs hover:bg-orange-600 transition-colors"
@@ -316,9 +317,9 @@ export default function ViewIntermediateCheck() {
   const handleBack = () => {
     if (fid && cid) {
       // ✅ labId removed from URL
-      navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/add-imc?fid=${fid}&cid=${cid}`);
+      navigate(`${labBase()}/maintenance-equipment-history/add-imc?fid=${fid}&cid=${cid}`);
     } else {
-      navigate("/dashboards/material-list/electro-technical");
+      navigate(`${labBase()}`);
     }
   };
 

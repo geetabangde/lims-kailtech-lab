@@ -3,6 +3,7 @@
 
 
 
+import { labBase } from "./labBase";
 import { Button } from "components/ui";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -76,11 +77,11 @@ const ReviewForm = () => {
   const handleBack = () => {
     if (fid) {
       navigate(
-        `/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${fid}&labId=1`
+        `${labBase()}/maintenance-equipment-history?fid=${fid}&labId=1`
       );
     } else {
       navigate(
-        "/dashboards/material-list/electro-technical/maintenance-equipment-history"
+        `${labBase()}/maintenance-equipment-history`
       );
     }
   };

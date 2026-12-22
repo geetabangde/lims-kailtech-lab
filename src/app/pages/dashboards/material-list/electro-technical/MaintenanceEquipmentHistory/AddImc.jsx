@@ -1,3 +1,4 @@
+import { labBase } from "./labBase";
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Button, Input } from 'components/ui';
@@ -443,7 +444,7 @@ export default function AddIntermediateCheck() {
         toast.success(response.data.message || 'Intermediate Check has been added successfully');
 
         setTimeout(() => {
-          navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/view-imc?fid=${fid}&cid=${cid}`);
+          navigate(`${labBase()}/maintenance-equipment-history/view-imc?fid=${fid}&cid=${cid}`);
         }, 1500);
       } else {
         toast.error(response.data.message || 'Failed to add intermediate check');
@@ -495,7 +496,7 @@ export default function AddIntermediateCheck() {
           <Button
             className="h-8 space-x-1.5 rounded-md px-3 text-xs"
             color="primary"
-            onClick={() => navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/view-imc?fid=${fid}&cid=${cid}`)}
+            onClick={() => navigate(`${labBase()}/maintenance-equipment-history/view-imc?fid=${fid}&cid=${cid}`)}
             disabled={isSubmitting}
           >
             Back

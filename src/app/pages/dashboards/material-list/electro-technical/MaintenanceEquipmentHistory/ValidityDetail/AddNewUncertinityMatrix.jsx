@@ -1,3 +1,4 @@
+import { labBase } from "../labBase";
 import { useState } from "react";
 import { Button, Card, Input } from "../../../../../../../components/ui";
 import { useNavigate } from "react-router";
@@ -133,7 +134,7 @@ const MasterMatrixForm = () => {
             color="primary"
             onClick={() =>
               navigate(
-                "/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail",
+                `${labBase()}/maintenance-equipment-history/validity-detail`,
               )
             }
           >

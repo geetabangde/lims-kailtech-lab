@@ -1,3 +1,4 @@
+import { labBase } from "../labBase";
 import {
   flexRender,
   getCoreRowModel,
@@ -117,15 +118,15 @@ export default function ValidityDetailsTable() {
   const handleBackNavigation = () => {
     if (urlParams.fid && urlParams.labId) {
       navigate(
-        `/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${urlParams.fid}&labId=${urlParams.labId}`,
+        `${labBase()}/maintenance-equipment-history?fid=${urlParams.fid}&labId=${urlParams.labId}`,
       );
     } else if (urlParams.fid) {
       navigate(
-        `/dashboards/material-list/electro-technical/maintenance-equipment-history?fid=${urlParams.fid}`,
+        `${labBase()}/maintenance-equipment-history?fid=${urlParams.fid}`,
       );
     } else {
       navigate(
-        "/dashboards/material-list/electro-technical/maintenance-equipment-history",
+        `${labBase()}/maintenance-equipment-history`,
       );
     }
   };
@@ -370,7 +371,7 @@ export default function ValidityDetailsTable() {
               if (urlParams.cid) params.append("cid", urlParams.cid);
               if (urlParams.labId) params.append("labId", urlParams.labId);
               navigate(
-                `/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail/add-new-master-matrix?${params.toString()}`,
+                `${labBase()}/maintenance-equipment-history/validity-detail/add-new-master-matrix?${params.toString()}`,
               );
             }}
           >
@@ -581,7 +582,7 @@ export default function ValidityDetailsTable() {
                   if (urlParams.cid) params.append("cid", urlParams.cid);
                   if (urlParams.labId) params.append("labId", urlParams.labId);
                   navigate(
-                    `/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail/add-new-uncertainty-matrix?${params.toString()}`,
+                    `${labBase()}/maintenance-equipment-history/validity-detail/add-new-uncertainty-matrix?${params.toString()}`,
                   );
                 }}
               >

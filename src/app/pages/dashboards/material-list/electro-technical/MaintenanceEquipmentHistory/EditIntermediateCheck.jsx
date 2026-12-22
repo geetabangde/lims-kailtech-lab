@@ -1,3 +1,4 @@
+import { labBase } from "./labBase";
 import { useNavigate, useSearchParams } from "react-router";
 import { useState, useEffect } from "react";
 import axios from "utils/axios";
@@ -177,7 +178,7 @@ export default function EditIntermediateCheck() {
   };
 
   const handleBack = () => {
-    navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/view-imc?fid=${fid}&cid=${cid}`);
+    navigate(`${labBase()}/maintenance-equipment-history/view-imc?fid=${fid}&cid=${cid}`);
   };
 
   if (loading) {

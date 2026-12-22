@@ -1,3 +1,4 @@
+import { labBase } from "./labBase";
 import {
   flexRender,
   getCoreRowModel,
@@ -117,13 +118,13 @@ export default function ViewPlanner() {
   const handleView = (row) => {
     console.log("View clicked for:", row);
     // Navigate to view intermediate check page with the index from API
-    navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/view-planner-intermediate-check?hakuna=${row.index}`);
+    navigate(`${labBase()}/maintenance-equipment-history/view-planner-intermediate-check?hakuna=${row.index}`);
   };
 
   const handleAddObservation = (row) => {
     console.log("Add Observation clicked for:", row);
     // Navigate to add observation page with the index parameter
-    navigate(`/dashboards/material-list/electro-technical/maintenance-equipment-history/add-observation?hakuna=${row.index}`);
+    navigate(`${labBase()}/maintenance-equipment-history/add-observation?hakuna=${row.index}`);
   };
 
   // API call function

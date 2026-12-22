@@ -1,3 +1,4 @@
+import { labBase } from "../labBase";
 import { useState, useEffect } from "react";
 import { Button, Card, Input } from "components/ui";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -46,7 +47,7 @@ const AddNewMasterMatrix = () => {
       toast.error("Missing required parameters (fid or cid). Redirecting...");
       setTimeout(() => {
         navigate(
-          "/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail",
+          `${labBase()}/maintenance-equipment-history/validity-detail`,
         );
       }, 2000);
     }
@@ -131,7 +132,7 @@ const AddNewMasterMatrix = () => {
     if (labId) params.append("labId", labId);
 
     navigate(
-      `/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail?${params.toString()}`,
+      `${labBase()}/maintenance-equipment-history/validity-detail?${params.toString()}`,
     );
   };
 
@@ -282,7 +283,7 @@ const AddNewMasterMatrix = () => {
                 color="primary"
                 onClick={() =>
                   navigate(
-                    "/dashboards/material-list/electro-technical/maintenance-equipment-history/validity-detail",
+                    `${labBase()}/maintenance-equipment-history/validity-detail`,
                   )
                 }
               >
