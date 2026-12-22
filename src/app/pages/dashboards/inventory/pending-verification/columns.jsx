@@ -65,6 +65,18 @@ export const columns = [
     cell: (info) => info.getValue(),
   }),
 
+  // 05-Dec-2026 (Rahul Pagare): invoice no. + vendor of the goods receipt, to tell the same product apart (e.g. Micro Pipette)
+  columnHelper.accessor((row) => row.invoiceno ?? "", {
+    id: "invoiceno",
+    header: "Invoice No",
+    cell: (info) => info.getValue() || "-",
+  }),
+  columnHelper.accessor((row) => row.vendor ?? "", {
+    id: "vendor",
+    header: "Vendor",
+    cell: (info) => info.getValue() || "-",
+  }),
+
   // PHP: Verification Form Action
   columnHelper.display({
     id: "actions",

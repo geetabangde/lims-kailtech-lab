@@ -121,7 +121,8 @@ export async function downloadSheetExcel(data, month) {
   add({ B: lab("Target"), D: m(ms.target), E: vt("testing") ? m(vt("testing")) : { v: "" }, F: vt("calibration") ? m(vt("calibration")) : { v: "" }, G: vt("environment") ? m(vt("environment")) : { v: "" } });
   add({ B: lab("Planned"), D: m(ms.planned), E: m(sv.planned?.testing), F: m(sv.planned?.calibration), G: m(sv.planned?.environment) });
   add({ B: lab("Achieved"), D: m(ms.achieved), E: m(sv.achieved?.testing), F: m(sv.achieved?.calibration), G: m(sv.achieved?.environment) });
-  add({ B: lab("Achieved %"), D: pc(ms.achieved, ms.target), E: pc(sv.achieved?.testing, ms.achieved), F: pc(sv.achieved?.calibration, ms.achieved), G: pc(sv.achieved?.environment, ms.achieved) });
+  // 07-Dec-2026: Achieved % = achieved / target when set, else achieved / planned (same as the screen)
+  add({ B: lab("Achieved %"), D: pc(ms.achieved, Number(ms.target) || ms.planned), E: pc(sv.achieved?.testing, vt("testing") || sv.planned?.testing), F: pc(sv.achieved?.calibration, vt("calibration") || sv.planned?.calibration), G: pc(sv.achieved?.environment, vt("environment") || sv.planned?.environment) });
   add({ B: lab("Gap: target – planned"), D: m(ms.target - ms.planned), E: vt("testing") ? m(vt("testing") - (sv.planned?.testing || 0)) : { v: "" }, F: vt("calibration") ? m(vt("calibration") - (sv.planned?.calibration || 0)) : { v: "" }, G: vt("environment") ? m(vt("environment") - (sv.planned?.environment || 0)) : { v: "" } });
   add({ B: lab("Gap: target – achieved"), D: m(ms.target - ms.achieved), E: vt("testing") ? m(vt("testing") - (sv.achieved?.testing || 0)) : { v: "" }, F: vt("calibration") ? m(vt("calibration") - (sv.achieved?.calibration || 0)) : { v: "" }, G: vt("environment") ? m(vt("environment") - (sv.achieved?.environment || 0)) : { v: "" } });
   add({ B: lab("Unplanned billing"), D: m(s.unplanned) });

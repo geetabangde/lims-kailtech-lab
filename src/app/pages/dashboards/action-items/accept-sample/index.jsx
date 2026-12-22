@@ -10,7 +10,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect, useCallback, Fragment } from "react";
+import { useState, useEffect, useCallback, Fragment, useMemo } from "react";
 import axios from "utils/axios";
 import Select from "react-select";
 
@@ -28,6 +28,8 @@ import { SelectedRowsActions } from "./SelectedRowsActions";
 import { useThemeContext } from "app/contexts/theme/context";
 import { useAuthContext } from "app/contexts/auth/context";
 import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
+import { useDashboardFilter, DashboardFilterBanner } from "../dashboardFilter";
+import { useLocation } from "react-router";
 
 // ----------------------------------------------------------------------
 
@@ -137,6 +139,7 @@ export default function AcceptSample() {
   const { finfromdate, fintodate } = useAuthContext();
 
   // ── Fetch table data ──────────────────────────────────────────────────────
+  const dashSearch = useLocation().search; // re-fetch when the card filter changes / is cleared
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
@@ -148,9 +151,11 @@ export default function AcceptSample() {
       if (finfromdate) params.append("startdate", `${finfromdate} 00:00:00`);
       if (fintodate) params.append("enddate", `${fintodate} 23:59:59`);
 
-      const response = await axios.get(
-        `/actionitem/get-accept-sample?${params.toString()}`
-      );
+      // 15-Dec-2026: opened from a Department Dashboard card -> the department's list (same call the card used)
+      const dq = new URLSearchParams(window.location.search);
+      const response = dq.get("dept")
+        ? await axios.get("/dashboard/hod/accept-sample", { params: { dept: dq.get("dept"), period: dq.get("period") || undefined } })
+        : await axios.get(`/actionitem/get-accept-sample?${params.toString()}`);
 
       const raw = Array.isArray(response.data)
         ? response.data
@@ -175,7 +180,7 @@ export default function AcceptSample() {
     } finally {
       setLoading(false);
     }
-  }, [ctype, specificpurpose, department, finfromdate, fintodate]);
+  }, [ctype, specificpurpose, department, finfromdate, fintodate, dashSearch]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -199,8 +204,10 @@ export default function AcceptSample() {
 
   const [autoResetPageIndex, skipAutoResetPageIndex] = useSkipper();
 
+  const dashFilter = useDashboardFilter();
+  const shownProducts = useMemo(() => dashFilter.apply(products), [products, dashFilter]);
   const table = useReactTable({
-    data: products,
+    data: shownProducts,
     columns,
     state: { globalFilter, sorting, columnFilters, columnVisibility, columnPinning, tableSettings },
     meta: {
@@ -283,6 +290,7 @@ export default function AcceptSample() {
           )}
         >
           <Toolbar table={table} />
+          <DashboardFilterBanner filter={dashFilter} />
 
           <div
             className={clsx(

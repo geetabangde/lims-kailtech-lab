@@ -10,7 +10,7 @@ import { Page } from "components/shared/Page";
 import { Card, Button } from "components/ui";
 import { TextEditor, Delta } from "components/shared/form/TextEditor";
 import { DatePicker } from "components/shared/form/Datepicker";
-import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs } from "../shared/UploadQuotationFields";
+import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs, errorText } from "../shared/UploadQuotationFields";
 import { uploadQuotation } from "../shared/lifecycleApi";
 import QuotationContacts, { seedContacts, saveQuotationContacts } from "../shared/QuotationContacts";
 
@@ -332,7 +332,7 @@ export default function CreateQuotationFromEnquiry() {
             }
         } catch (err) {
             console.error("Submission Error:", err);
-            toast.error(err?.response?.data?.message || "An error occurred while creating quotation");
+            toast.error(errorText(err, "An error occurred while creating quotation"));
         } finally {
             setSubmitting(false);
         }
@@ -501,8 +501,8 @@ export default function CreateQuotationFromEnquiry() {
                                         <div className="md:col-span-2">
                                             {formData.country === "1" ? (
                                                 <Select
-                                                    options={dropdowns.states.map(s => ({ value: String(s.id), label: s.name }))}
-                                                    value={dropdowns.states.map(s => ({ value: String(s.id), label: s.name })).find(opt => opt.value === formData.state)}
+                                                    options={dropdowns.states.map(s => ({ value: String(s.id), label: s.state || s.name }))}
+                                                    value={dropdowns.states.map(s => ({ value: String(s.id), label: s.state || s.name })).find(opt => opt.value === formData.state)}
                                                     onChange={(opt) => handleSelectChange("state", opt?.value)}
                                                     placeholder="Select State"
                                                 />

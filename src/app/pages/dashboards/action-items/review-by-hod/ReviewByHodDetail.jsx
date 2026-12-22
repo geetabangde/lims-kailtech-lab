@@ -6,7 +6,6 @@
 //   POST /actionitem/approve-hod  { hid }          (PHP: finalpapproval.php)
 //   GET  /actionitem/request-reset/{id}
 
-import { hasGrade } from "utils/gradeDisplay";
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import PropTypes from "prop-types";
@@ -26,15 +25,6 @@ import { GradingTable } from "components/shared/GradingTable";
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-// PHP: date("d.m.Y", strtotime($date))
-function fmtDate(d) {
-  if (!d) return "—";
-  try {
-    return new Date(d)
-      .toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" })
-      .replace(/\//g, ".");
-  } catch { return d; }
-}
 
 function renderVal(v) {
   if (v && typeof v === "object") {
@@ -176,7 +166,7 @@ function HodApproveSection({ hid, allottedItems, disposable, initialHodRemark = 
           <table className="w-full text-xs">
             <thead className="bg-gray-100 dark:bg-dark-700">
               <tr>
-                {["ID", "Quantity", "Allotted", "Left", "Department", "Remnant", "Remark"].map((h) => (
+                {["Product", "Allotted Quantity", "Left Quantity", "Department", "Remnant", "Remark"].map((h) => (
                   <th key={h} className="border-b border-gray-200 dark:border-gray-700 px-3 py-2 text-center font-semibold text-gray-700 dark:text-gray-300">
                     {h}
                   </th>
@@ -186,7 +176,6 @@ function HodApproveSection({ hid, allottedItems, disposable, initialHodRemark = 
             <tbody>
               {activeItems.map((item, i) => (
                 <tr key={item.id ?? i} className="border-b border-gray-100 dark:border-gray-700 last:border-0">
-                  <td className="px-3 py-2 text-center text-gray-700 dark:text-gray-300">{renderVal(item.id)}</td>
                   <td className="px-3 py-2 text-center text-gray-700 dark:text-gray-300">{renderVal(item.quantity_name)}</td>
                   <td className="px-3 py-2 text-center text-gray-700 dark:text-gray-300">{renderVal(item.alloted)}</td>
                   <td className="px-3 py-2 text-center text-gray-700 dark:text-gray-300">{renderVal(item.qleft)}</td>
@@ -220,7 +209,7 @@ function HodApproveSection({ hid, allottedItems, disposable, initialHodRemark = 
             </tbody>
             <tfoot className="bg-gray-50 dark:bg-dark-800">
               <tr>
-                {["ID", "Quantity", "Allotted", "Left", "Department", "Remnant", "Remark"].map((h) => (
+                {["Product", "Allotted Quantity", "Left Quantity", "Department", "Remnant", "Remark"].map((h) => (
                   <th key={h} className="border-t border-gray-200 dark:border-gray-700 px-3 py-2 text-center font-semibold text-gray-700 dark:text-gray-300">
                     {h}
                   </th>
@@ -333,15 +322,7 @@ export default function ReviewByHodDetail() {
   const {
     trf_product = {},
     nabl: nablObj = {},           // { status:1, is_nabl, is_qai, logo }
-    size,
-    grade,
-    batchno,                       // API key: "batchno"
     report_status: rsObj = {},     // { code, hodparams, pstatus, label }
-    dates = {},
-    customer = {},
-    product = {},
-    trf = {},
-    received_items = [],
     test_results = [],           // API key: "test_results"
     remarks: remarksObj = {},      // { hod_remark, witness_detail, witness, bdl_remark, adl_remark }
     signatories = [],
@@ -353,7 +334,7 @@ export default function ReviewByHodDetail() {
 
   // ── Values ────────────────────────────────────────────────────────────────
 
-  const { brn, ulr, condition_name, sealed_name, reportdate, disposable } = trf_product;
+  const { ulr, disposable } = trf_product;
 
   // PHP: $nabl = testprices.nabl (1=NABL, 3=QAI)
   const nablStatus = nablObj?.status ?? 0;
@@ -363,8 +344,6 @@ export default function ReviewByHodDetail() {
   const reportStatus = typeof rsObj === "object"
     ? (rsObj?.code ?? rsObj?.status ?? 0)
     : (Number(rsObj) || 0);
-
-  const { start_date, end_date } = dates;
 
   // PHP: remarks
   const hodRemark = remarksObj?.hod_remark ?? "";
@@ -408,19 +387,6 @@ export default function ReviewByHodDetail() {
         null
   );
 
-  const sealedLabel = sealed_name ?? "—";
-  const conditionLabel = condition_name ?? "—";
-
-  // PHP: receiveditems qty string
-  const qtyStr = received_items
-    .filter((q) => (q.received ?? 0) > 0)
-    .map((q) => {
-      const name = q.quantity_name ?? "";
-      if (name.toUpperCase().trim() === "NA") return "NA";
-      return `${q.received} ${q.unit_name ?? ""}`.trim();
-    })
-    .join(", ") || "—";
-
   // PHP: Remarks block — hodremark + witness + BDL + ADL
   const remarkLines = [];
   if (hodRemark?.trim()) remarkLines.push(hodRemark.trim());
@@ -433,17 +399,8 @@ export default function ReviewByHodDetail() {
   const doneCount = counts?.done_count ?? 0;
   const paramCount = counts?.param_count ?? 0;
 
-  const customerName = customer?.name ?? "—";
-  const customerAddress = customer?.address ?? "";
-  const contactPerson = customer?.contact_person ?? "";
-  const showContact = Number(trf?.specificpurpose ?? customer?.specific_purpose) === 2;
-  const customerRef = customer?.letterrefno ?? "";
 
-  const productName = product?.name ?? "—";
-  const productDesc = product?.description ?? size ?? "—";
-  const displayLRN = trf_product?.lrn ?? brn ?? "—";
   const ktrcRef = meta?.ktrc_ref ?? "KTRC/QF/0708/01";
-  const batchnoClean = (batchno ?? "").replace(/<br\s*\/?>/gi, " ").trim();
 
   return (
     <Page title={`REPORT-${ulr ?? ""}`}>
@@ -500,61 +457,7 @@ export default function ReviewByHodDetail() {
               <span>{ktrcRef}</span>
             </div>
 
-            {/* ── Customer Info Table ────────────────────────────────────── */}
-            <div className="mb-4 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
-              <table className="w-full text-xs">
-                <tbody>
-                  <tr className="border-b border-gray-200 dark:border-gray-700">
-                    <td className="w-2/5 align-top p-3 border-r border-gray-200 dark:border-gray-700" rowSpan={8}>
-                      <p className="font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                        Name and Address of Customer
-                      </p>
-                      <p className="text-gray-800 dark:text-gray-200">{customerName}</p>
-                      <p className="text-gray-800 dark:text-gray-200">{customerAddress}</p>
-                      {/* PHP: if ($specificpurpose == 2) */}
-                      {showContact && contactPerson && (
-                        <p className="mt-1 text-gray-700 dark:text-gray-300">
-                          Contact Person: {contactPerson}
-                        </p>
-                      )}
-                    </td>
-                    {/* PHP: LRN = $trfprow['brn'] */}
-                    <td className="p-2 font-semibold text-gray-600 dark:text-gray-400 border-r border-gray-200 dark:border-gray-700 w-1/4">
-                      Laboratory Reference Number (LRN)
-                    </td>
-                    <td className="p-2 text-gray-800 dark:text-gray-200">{displayLRN}</td>
-                  </tr>
-                  <InfoRow label="Date of Receipt" value={fmtDate(trf?.date ?? dates?.receipt_date)} />
-                  <InfoRow label="Condition, When Received" value={conditionLabel} />
-                  <InfoRow label="Packing, When Received" value={sealedLabel} />
-                  <InfoRow label="Quantity Received (Approx.)" value={qtyStr} />
-                  <InfoRow label="Date of Start Of Test" value={fmtDate(start_date)} />
-                  <InfoRow label="Date of Completion" value={fmtDate(end_date)} />
-                  <InfoRow label="Date of Reporting" value={fmtDate(reportdate ?? dates?.report_date)} />
-                </tbody>
-                <tbody>
-                  <tr className="border-b border-gray-200 dark:border-gray-700">
-                    <td colSpan={3} className="p-2 text-gray-700 dark:text-gray-300">
-                      Sample Identification: {productDesc}
-                    </td>
-                  </tr>
-                  {/* PHP: if ($trfrow['letterrefno'] != "-") */}
-                  {customerRef && customerRef !== "-" && (
-                    <tr className="border-b border-gray-200 dark:border-gray-700">
-                      <td colSpan={3} className="p-2 text-gray-700 dark:text-gray-300">
-                        Customer Reference: {customerRef}
-                      </td>
-                    </tr>
-                  )}
-                  {/* PHP: Sample Particulars: $proname Grade: $grade $batchno */}
-                  <tr>
-                    <td colSpan={3} className="p-2 text-gray-700 dark:text-gray-300">
-                      Sample Particulars: {productName}{hasGrade(grade) ? ` Grade: ${grade}` : ""} {batchnoClean}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            {/* 15-Dec-2026 (HOD dashboard design): the customer / sample detail block (name, LRN, dates, condition, packing, quantity, sample identification / reference / particulars) is not shown to the HOD here */}
 
             {/* OES samples: Environmental Condition / Room Temperature row (Shaheen, PAT-ENV-01) - shown only when the backend sends a value */}
             {report?.room_temperature ? (

@@ -100,6 +100,50 @@ const protectedRoutes = {
                 Component: (await import("app/pages/dashboards/home")).default,
               }),
             },
+            // New HOD dashboard detail pages (2026-12-10)
+            {
+              path: "home/hod/samples",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/SamplesPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/targets",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/TargetPersonsPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/sr",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/SrListPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/sales",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/SalesListPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/consumables",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/ConsumablesPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/equipment",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/EquipmentPage")).default,
+              }),
+            },
+            {
+              // Section V Re-order Alerts (2026-12-10)
+              path: "home/hod/reorder",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/ReorderPage")).default,
+              }),
+            },
             {
               path: "notifications",
               lazy: async () => ({
@@ -2608,6 +2652,18 @@ const protectedRoutes = {
                   }),
                 },
                 {
+                  path: "signed-reports/reissue/:id",
+                  lazy: async () => ({
+                    Component: (await import("app/pages/dashboards/action-items/signed-reports/ReissueAmendedReport")).default,
+                  }),
+                },
+                {
+                  path: "review-amendment-report",
+                  lazy: async () => ({
+                    Component: (await import("app/pages/dashboards/action-items/review-amendment-report/index")).default,
+                  }),
+                },
+                {
                   path: "signed-reports/amend/:id",
                   lazy: async () => ({
                     Component: (
@@ -2622,6 +2678,12 @@ const protectedRoutes = {
             {
               path: "approvals",
               children: [
+                {
+                  path: "rate-approval",
+                  lazy: async () => ({
+                    Component: (await import("app/pages/dashboards/approvals/rate-approval/index")).default,
+                  }),
+                },
                 {
                   path: "priority-approval",
                   lazy: async () => ({
@@ -3888,6 +3950,15 @@ const protectedRoutes = {
             {
               path: "accounts",
               children: [
+                // 18-Dec-2026: Accounts-entered Debtors balances (opening / pending / closing)
+                {
+                  path: "debtor-balances",
+                  lazy: async () => ({
+                    Component: (
+                      await import("app/pages/dashboards/accounts/debtor-balances")
+                    ).default,
+                  }),
+                },
                 // ── Payment List + nested routes ──────────────────────
                 {
                   path: "payment-list",

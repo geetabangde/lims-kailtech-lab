@@ -8,7 +8,7 @@ import Select from "react-select";
 import { DatePicker } from "components/shared/form/Datepicker";
 import dayjs from "dayjs";
 import { TextEditor } from "components/shared/form/TextEditor";
-import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs } from "../shared/UploadQuotationFields";
+import { QuotationModeToggle, UploadQuotationFields, QUOTATION_MODES, buildUploadFormData, checkUploadInputs, errorText } from "../shared/UploadQuotationFields";
 import { uploadQuotation } from "../shared/lifecycleApi";
 import QuotationContacts, { seedContacts, saveQuotationContacts } from "../shared/QuotationContacts";
 
@@ -291,7 +291,7 @@ export default function AddQuotations() {
       }
     } catch (err) {
       console.error(err);
-      const errMsg = err.response?.data?.error || err.response?.data?.message || "Something went wrong while creating quotation";
+      const errMsg = errorText(err, "Something went wrong while creating quotation"); // 07-Dec-2026
       toast.error(errMsg);
     } finally {
       setSubmitting(false);

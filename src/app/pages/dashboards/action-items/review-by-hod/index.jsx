@@ -14,7 +14,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect, useCallback, Fragment } from "react";
+import { useState, useEffect, useCallback, Fragment, useMemo } from "react";
 import axios from "utils/axios";
 import Select from "react-select";
 
@@ -30,6 +30,9 @@ import { PaginationSection } from "components/shared/table/PaginationSection";
 import { SelectedRowsActions } from "components/shared/table/SelectedRowsActions";
 import { useThemeContext } from "app/contexts/theme/context";
 import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
+import { useDashboardFilter, DashboardFilterBanner } from "../dashboardFilter";
+import { useSearchParams, useLocation } from "react-router";
+import { useAuthContext } from "app/contexts/auth/context";
 
 const isSafari = getUserAgentBrowser() === "Safari";
 
@@ -138,6 +141,11 @@ export default function AcceptSample() {
   // ── Fetch table data ───────────────────────────────────────────────────────
   // PHP: hodreportsdata.php — JOIN trfProducts+trfs+products+testprices+hodrequests
   // API: GET /actionitem/get-hod-request
+  // 15-Dec-2026: opened from the Department Dashboard card -> this financial year only (same as the card count); menu use unchanged
+  const { finfromdate, fintodate } = useAuthContext();
+  const [dashParams] = useSearchParams();
+  const fromDashboard = !!(dashParams.get("labs") || dashParams.get("dept"));
+  const dashSearch = useLocation().search; // re-fetch when the card filter changes / is cleared
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
@@ -147,12 +155,16 @@ export default function AcceptSample() {
       if (department)      params.append("department",      department);
       if (status)          params.append("status",          status);
       if (startDate)       params.append("startdate",       startDate);
+      else if (fromDashboard && finfromdate) params.append("startdate", `${finfromdate} 00:00:00`);
       if (endDate)         params.append("enddate",         endDate);
+      else if (fromDashboard && fintodate) params.append("enddate", `${fintodate} 23:59:59`);
       if (debouncedSearch) params.append("search",          debouncedSearch);
 
-      const response = await axios.get(
-        `/actionitem/get-hod-request?${params.toString()}`
-      );
+      // 15-Dec-2026: opened from a Department Dashboard card -> the department's list (same call the card used)
+      const dq = new URLSearchParams(window.location.search);
+      const response = dq.get("dept")
+        ? await axios.get("/dashboard/hod/review-list", { params: { dept: dq.get("dept") } })
+        : await axios.get(`/actionitem/get-hod-request?${params.toString()}`);
 
       if (Array.isArray(response.data)) {
         setProducts(response.data);
@@ -167,7 +179,7 @@ export default function AcceptSample() {
     } finally {
       setLoading(false);
     }
-  }, [ctype, specificpurpose, department, status, startDate, endDate, debouncedSearch]);
+  }, [ctype, specificpurpose, department, status, startDate, endDate, debouncedSearch, fromDashboard, finfromdate, fintodate, dashSearch]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -188,8 +200,10 @@ export default function AcceptSample() {
 
   const [autoResetPageIndex, skipAutoResetPageIndex] = useSkipper();
 
+  const dashFilter = useDashboardFilter();
+  const shownProducts = useMemo(() => dashFilter.apply(products), [products, dashFilter]);
   const table = useReactTable({
-    data: products,
+    data: shownProducts,
     columns,
     state: { globalFilter, columnFilters, sorting, columnVisibility, columnPinning, tableSettings },
     meta: {
@@ -272,6 +286,7 @@ export default function AcceptSample() {
           tableSettings.enableFullScreen && "fixed inset-0 z-61 bg-white pt-3 dark:bg-dark-900",
         )}>
           <Toolbar table={table} />
+          <DashboardFilterBanner filter={dashFilter} />
 
           <div className={clsx(
             "transition-content flex grow flex-col pt-3",

@@ -1,82 +1,11 @@
 import { createColumnHelper } from "@tanstack/react-table";
-import { useState, useEffect } from "react";
-import axios from "utils/axios";
 
 // Local Imports
 import { RowActions } from "./RowActions";
 
 // Simple cache to prevent redundant API calls for the same ID
-const nameCache = {};
-
-function SpecificPurposeCell({ id }) {
-  const [name, setName] = useState(nameCache[id] || "—");
-  const [loading, setLoading] = useState(!nameCache[id]);
-
-  useEffect(() => {
-    if (!id || id === "0" || nameCache[id]) return;
-
-    const fetchName = async () => {
-      try {
-        setLoading(true);
-        const res = await axios.get(`/people/get-specific-purpose-byid/${id}`);
-        // Handle both: { data: { name: "..." } } AND { Data: [ { name: "..." } ] }
-        const obj = res.data?.data ?? res.data?.Data;
-        const d = Array.isArray(obj) ? obj[0]?.name : obj?.name;
-
-        nameCache[id] = d || "—";
-        setName(d || "—");
-      } catch {
-        setName("—");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchName();
-  }, [id]);
-
-  if (loading) return <span className="animate-pulse text-gray-400">...</span>;
-  return (
-    <span className="block max-w-[240px] mx-auto text-center whitespace-normal text-xs leading-tight">
-      {name}
-    </span>
-  );
-}
 
 // Similarly for Customer Type
-function CustomerTypeCell({ id }) {
-  const [name, setName] = useState(nameCache[`ct_${id}`] || "—");
-  const [loading, setLoading] = useState(!nameCache[`ct_${id}`]);
-
-  useEffect(() => {
-    if (!id || id === "0" || nameCache[`ct_${id}`]) return;
-
-    const fetchName = async () => {
-      try {
-        setLoading(true);
-        const res = await axios.get(`/people/get-customer-type-byid/${id}`);
-        // Handle both: { data: { name: "..." } } AND { Data: [ { name: "..." } ] }
-        const obj = res.data?.data ?? res.data?.Data;
-        const d = Array.isArray(obj) ? obj[0]?.name : obj?.name;
-
-        nameCache[`ct_${id}`] = d || "—";
-        setName(d || "—");
-      } catch {
-        setName("—");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchName();
-  }, [id]);
-
-  if (loading) return <span className="animate-pulse text-gray-400">...</span>;
-  return (
-    <span className="block max-w-[240px] whitespace-normal text-xs leading-tight">
-      {name}
-    </span>
-  );
-}
-
 const columnHelper = createColumnHelper();
 
 export const columns = [
@@ -126,6 +55,14 @@ export const columns = [
     filterFn: "includesString",
   }),
 
+  // Accept date (16-Dec-2026): when the department accepted the sample
+  columnHelper.accessor("accept_date", {
+    id: "accept_date",
+    header: "Accept Date",
+    cell: (info) => info.getValue() ?? "—",
+    filterFn: "includesString",
+  }),
+
   // Grade/Size
   columnHelper.accessor((row) => {
     const g = row.grade_name || row.grade || "NA";
@@ -139,22 +76,6 @@ export const columns = [
         {info.getValue() ?? "—"}
       </span>
     ),
-    filterFn: "includesString",
-  }),
-
-  // Customer Type — API: ctype
-  columnHelper.accessor("ctype", {
-    id: "customer_type",
-    header: "Customer Type",
-    cell: (info) => <CustomerTypeCell id={info.getValue()} />,
-    filterFn: "includesString",
-  }),
-
-  // Specific Purpose — API: specificpurpose
-  columnHelper.accessor("specificpurpose", {
-    id: "specific_purpose",
-    header: () => <div className="text-center leading-tight">Specific <br /> Purpose</div>,
-    cell: (info) => <SpecificPurposeCell id={info.getValue()} />,
     filterFn: "includesString",
   }),
 

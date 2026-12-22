@@ -9,6 +9,7 @@ import Select from "react-select";
 
 // Local Imports
 import { Page } from "components/shared/Page";
+import { GradingWeightEntry, computeGrading } from "./GradingWeightEntry";
 import { Card } from "components/ui";
 
 const customSelectStyles = {
@@ -84,7 +85,8 @@ function Spinner() {
   );
 }
 
-function ResultsTable({ results = [], decimal }) {
+// 09-Dec-2026: grading (sieve) tests: the result IS the sieve table above, so the summary line points to it
+function ResultsTable({ results = [], decimal, grading = false }) {
   const list = Array.isArray(results) ? results : results ? [results] : [];
   if (!list.length)
     return <p className="py-4 text-sm text-gray-400">No results found.</p>;
@@ -144,7 +146,7 @@ function ResultsTable({ results = [], decimal }) {
               typeof r.method === "object"
                 ? r.method?.name ?? "—"
                 : r.method ?? "—";
-            const spec = r.specification ?? "—";
+            const spec = grading ? "As per IS 383 : 2016 (see table above)" : (r.specification ?? "—");
             const rawStatus = String(r.compliance ?? r.status ?? "").toLowerCase().trim();
 
             return (
@@ -162,7 +164,7 @@ function ResultsTable({ results = [], decimal }) {
                   {unitText}
                 </td>
                 <td className="border-r border-gray-300 px-3 py-2 font-semibold text-gray-800 last:border-r-0 dark:border-gray-700 dark:text-gray-100">
-                  {resultVal}
+                  {grading ? "See sieve table above" : resultVal}
                 </td>
                 <td className="border-r border-gray-300 px-3 py-2 text-center last:border-r-0 dark:border-gray-700">
                   {rawStatus === "pass" && (
@@ -386,6 +388,8 @@ export default function TestInput() {
   // Aggregate "Size and Grading" format: one % passing box per IS sieve (labels come from the backend)
   const isGrading = testData?.format_type === "GRADING";
   const gradingLabels = isGrading && Array.isArray(testData?.row_labels) ? testData.row_labels : null;
+  // 05-Dec-2026 (Sohail): weight entry - sample weight + retained weight per sieve; % passing is worked out and saved as the readings
+  const isWeightGrading = Boolean(gradingLabels) && testData?.grading?.entry === "weight";
 
   // parameter_elements[].measurement_id = PHP $pid = $frow['element']
   const paramElements = Array.isArray(testData?.parameter_elements)
@@ -437,6 +441,32 @@ export default function TestInput() {
     if (status === 24) fetchResults();
   }, [status, fetchResults]);
 
+  const [gradingRaw, setGradingRaw] = useState(null);
+  useEffect(() => {
+    if (!isWeightGrading) return;
+    const saved = testData?.grading_raw;
+    if (!(saved && Array.isArray(saved.retained)) && status !== 0) {
+      setGradingRaw(null); // submitted earlier without weights: keep the normal % passing view
+      return;
+    }
+    setGradingRaw(
+      saved && Array.isArray(saved.retained)
+        ? { sample_weight: saved.sample_weight ?? "", retained: saved.retained.map((v) => String(v)), extra: saved.extra ?? null }
+        : { sample_weight: testData?.grading?.sample_weight ?? "", retained: gradingLabels.map(() => ""), extra: null },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWeightGrading, testData?.grading_raw, status]);
+
+  const handleGradingRaw = (raw) => {
+    setGradingRaw(raw);
+    const pid = paramElements[0]?.measurement_id;
+    if (!pid) return;
+    const { rows } = computeGrading(gradingLabels, raw);
+    rows.filter((r) => !r.extra).forEach((r) => {
+      handleMeasurement(r.index, pid, r.passing === null ? "" : String(Math.round(r.passing * 10000) / 10000));
+    });
+  };
+
   const handleMeasurement = (cycleIdx, pid, value) => {
     setMeasurements((prev) => ({
       ...prev,
@@ -480,6 +510,10 @@ export default function TestInput() {
 
     try {
       setSubmitting(true);
+      if (isWeightGrading) {
+        // sieve weights first (checked by the server); the % passing readings follow in add-test-data as before
+        await axios.post("/actionitem/save-grading-raw", { teid, raw: gradingRaw });
+      }
       const fd = new FormData();
       fd.append("teid", teid);
       fd.append("temperature", temperature);
@@ -908,7 +942,16 @@ export default function TestInput() {
                   })}
                 </div>
               )}
-              {!aacGrid && (
+              {isWeightGrading && gradingRaw && (
+                <GradingWeightEntry
+                  labels={gradingLabels}
+                  raw={gradingRaw}
+                  onChange={handleGradingRaw}
+                  readOnly={status !== 0}
+                  allowExtra={Boolean(testData?.grading?.allow_extra)}
+                />
+              )}
+              {!aacGrid && !(isWeightGrading && gradingRaw) && (
               <div className="overflow-x-auto rounded-lg border border-gray-300">
                 <table className="w-full text-left text-sm border-collapse">
                   <thead>
@@ -1016,7 +1059,7 @@ export default function TestInput() {
             {/* PHP: elseif ($hakunastatus == 24) */}
             {status === 24 && (
               <>
-                <ResultsTable results={results} decimal={prow.decimal} />
+                <ResultsTable results={results} decimal={prow.decimal} grading={isGrading} />
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   {/* PHP: if(mysqli_num_rows($itemDocument) > 0) → setEndDAte() modal
                             else → view(teid, finalsubmitdata.php, 'updating')         */}

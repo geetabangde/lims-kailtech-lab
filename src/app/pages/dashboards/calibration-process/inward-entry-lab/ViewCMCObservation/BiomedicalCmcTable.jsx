@@ -1,5 +1,11 @@
+// 05-Dec-2026 (Pooja, NIBP KTRC/2611R001030): NIBP values come as "upper/lower" (e.g. "121.2/81.8").
+// parseFloat kept only the upper part, so format each part and join them again.
+const isPair = (val) => typeof val === 'string' && val.includes('/');
+const formatPair = (val, fmt) => val.split('/').map((p) => fmt(p.trim())).join('/');
+
 const formatAverageDisplay = (val) => {
   if (val === null || val === undefined || val === '') return '-';
+  if (isPair(val)) return formatPair(val, formatAverageDisplay);
   const num = parseFloat(val);
   if (!isNaN(num)) {
     return num.toString(); // Automatically strips trailing .0 while preserving actual decimals
@@ -9,6 +15,7 @@ const formatAverageDisplay = (val) => {
 
 const formatDecimals = (val, digits) => {
   if (val === null || val === undefined || val === '') return '-';
+  if (isPair(val)) return formatPair(val, (p) => formatDecimals(p, digits));
   const num = parseFloat(val);
   return isNaN(num) ? val : num.toFixed(digits);
 };

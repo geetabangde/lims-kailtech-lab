@@ -17,6 +17,7 @@ const ObservationBiomedical = ({
   setSafetyTestInputs,
   handleBiomedicalInputChange,
   handleBiomedicalInputBlur,
+  handleBiomedicalSafetyBlur,
   validateDecimalPlaces,
 }) => {
   const config = selectedTableData?.config;
@@ -350,6 +351,7 @@ const ObservationBiomedical = ({
                             }));
                           }
                         }}
+                        onBlur={(e) => handleBiomedicalSafetyBlur && handleBiomedicalSafetyBlur(test.type || `visualtest${test.id || index + 1}`, test.instid || test.id, e.target.value)}
                         placeholder="Enter observation / remark"
                       />
                     </td>
@@ -417,6 +419,7 @@ const ObservationBiomedical = ({
                             }));
                           }
                         }}
+                        onBlur={(e) => handleBiomedicalSafetyBlur && handleBiomedicalSafetyBlur(test.type || `electricalsafety${test.id || index + 1}`, test.instid || test.id, e.target.value)}
                         placeholder="Enter value"
                       />
                       <span className="ml-1 text-xs text-gray-500">{test.unit || ''}</span>

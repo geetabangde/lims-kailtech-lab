@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
+import { MonthPicker } from "../shared/MonthPicker"; // 07-Dec-2026 future months
 
 // Sales Target & Planning - Step 1 (2026-11-30): management (Ruby / Sushil) sets the monthly targets per salesperson.
 const FIELDS = [
@@ -88,15 +89,7 @@ export default function SalesTargets() {
             </p>
           </div>
           <div className="flex items-end gap-3">
-            <label className="text-xs font-semibold text-gray-500">
-              Month
-              <input
-                type="month"
-                className="mt-1 block h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 dark:border-dark-500 dark:bg-dark-800 dark:text-dark-100"
-                value={month}
-                onChange={(e) => e.target.value && setMonth(e.target.value)}
-              />
-            </label>
+            <MonthPicker value={month} onChange={setMonth} />
             <button
               onClick={save}
               disabled={saving || loading || !dirty}

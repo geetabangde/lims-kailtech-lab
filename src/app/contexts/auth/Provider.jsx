@@ -138,6 +138,48 @@ export function AuthProvider({ children }) {
     init();
   }, []);
 
+  // 07-Dec-2026: permission changes take effect without logging out and in again.
+  // On tab focus / every 3 minutes (at most once a minute) ask the server for the current permissions;
+  // if they changed it returns a fresh token -> store it, update userPermissions, rebuild the sidebar.
+  useEffect(() => {
+    if (!state.isAuthenticated) return undefined;
+    let last = 0;
+    let busy = false;
+    const check = async () => {
+      const now = Date.now();
+      if (busy || now - last < 60000 || !localStorage.getItem("authToken")) return;
+      busy = true;
+      last = now;
+      try {
+        const res = await axios.get("/my-permissions");
+        const d = res?.data || {};
+        if (d.changed && isString(d.token) && d.token.trim() !== "" && isString(d.permissions)) {
+          setSession(d.token);
+          localStorage.setItem("userPermissions", JSON.stringify(d.permissions));
+          window.dispatchEvent(new Event("dashboard-layout-changed"));
+          window.dispatchEvent(new Event("permissions-updated"));
+          toast.success("Your access has been updated");
+        }
+      } catch {
+        // route not available / offline: keep the current permissions (same as before)
+      } finally {
+        busy = false;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(check, 3 * 60 * 1000);
+    check();
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, [state.isAuthenticated]);
+
   // ✅ Login function
   // This function handles user login, updates the context state, and manages local storage.
   const login = async ({ username, password, finyear }) => {
@@ -177,6 +219,8 @@ export function AuthProvider({ children }) {
 
       // Save userId in localStorage
       localStorage.setItem("userId", userId);
+      // 05-Dec-2026: forget the previous login's dashboard layout so the sidebar (MIS link) is decided for THIS user.
+      localStorage.removeItem("dashboardLayout");
 
       // If you already have user object
       if (user && typeof user === "object") {
@@ -221,6 +265,8 @@ export function AuthProvider({ children }) {
       localStorage.removeItem("userPermissions");
       localStorage.removeItem("user");
       localStorage.removeItem("finyear");
+      localStorage.removeItem("userId");
+      localStorage.removeItem("dashboardLayout");
       window.history.replaceState({}, document.title, "/login"); // ✅ Clean URL BEFORE AuthGuard can read stale path
       dispatch({ type: "LOGOUT" }); // ✅ Now logout from context
 

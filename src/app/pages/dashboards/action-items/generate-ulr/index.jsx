@@ -19,6 +19,7 @@ import {
 } from "@tanstack/react-table";
 import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import axios from "utils/axios";
+import { useDashboardFilter, DashboardFilterBanner } from "../dashboardFilter";
 import clsx from "clsx";
 import Select from "react-select";
 import { Input } from "components/ui";
@@ -128,8 +129,10 @@ export default function UlrRequests() {
   const columns = useMemo(() => buildColumns(permissions), [permissions]);
 
   // ── Table instance ─────────────────────────────────────────────────────────
+  const dashFilter = useDashboardFilter();
+  const shownData = useMemo(() => dashFilter.apply(data), [data, dashFilter]);
   const table = useReactTable({
-    data,
+    data: shownData,
     columns,
     state:            { globalFilter, sorting, columnFilters },
     enableColumnFilters:  true,
@@ -157,6 +160,7 @@ export default function UlrRequests() {
   return (
     <Page title="ULR Requests">
       <div className="transition-content pb-8">
+        <DashboardFilterBanner filter={dashFilter} />
 
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

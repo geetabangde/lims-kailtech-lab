@@ -40,6 +40,7 @@ export default function ViewTQuotationParameterWise() {
                     customername: data.customer?.name,
                     customeraddress: data.customer?.address,
                     contactpersonname: data.customer?.contact_person,
+                    contactdesignation: data.customer?.contact_designation || "", // 07-Dec-2026
                     contactpersonmobile: data.customer?.mobile,
                     concernpersonemail: data.customer?.email,
                     ourscope: data.ourscope,
@@ -181,34 +182,41 @@ export default function ViewTQuotationParameterWise() {
                         </div>
 
                         {/* Attention & Enquiry Section */}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", border: border, borderTop: "none", marginBottom: 30 }}>
+                        {/* 07-Dec-2026 (Manish): Kind Attn and Contact Details wider, Enquiry No narrow; designation and Mobile/ Email on their own line */}
+                        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1.4fr 0.6fr", border: border, borderTop: "none", marginBottom: 30 }}>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Kind Attn:</div>
-                                <div style={{ fontWeight: "600" }}>{qContacts.length ? qContacts.map((c, i) => <div key={i}>{c.name}{c.designation ? `, ${c.designation}` : ""}</div>) : quotation.contactpersonname || "N/A"}</div>
+                                {qContacts.length ? qContacts.map((c, i) => (
+                                    <div key={i} style={{ marginBottom: 2 }}>
+                                        <div style={{ fontWeight: "600" }}>{c.name}</div>
+                                        {c.designation ? <div style={{ fontSize: 13 }}>{c.designation}</div> : null}
+                                    </div>
+                                )) : (
+                                    <>
+                                        <div style={{ fontWeight: "600" }}>{quotation.contactpersonname || "N/A"}</div>
+                                        {quotation.contactdesignation ? <div style={{ fontSize: 13 }}>{quotation.contactdesignation}</div> : null}
+                                    </>
+                                )}
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Contact Details:</div>
                                 {qContacts.length ? (
                                   qContacts.map((c, i) => (
-                                    <div key={i} style={{ fontSize: 13 }}>
-                                      {c.name}: {c.mobile || "-"}
-                                      {c.email ? ` / ${c.email}` : ""}
+                                    <div key={i} style={{ fontSize: 13, marginBottom: 2 }}>
+                                      {qContacts.length > 1 ? <div>{c.name}</div> : null}
+                                      <div>Mobile/ Email: {c.mobile || "-"} / {c.email || "-"}</div>
                                     </div>
                                   ))
                                 ) : (
-                                  <>
-                                <div style={{ fontSize: 13 }}>Mobile: {String(quotation.contactpersonmobile || "").replace(/^\s*Mobile\s*:\s*/i, "").trim() || "N/A"}</div>
-                                <div style={{ fontSize: 13 }}>Email: {quotation.concernpersonemail || "N/A"}</div>
-                                  </>
+                                <div style={{ fontSize: 13 }}>
+                                    Mobile/ Email: {String(quotation.contactpersonmobile || "").replace(/^\s*Mobile\s*:\s*/i, "").trim() || "-"} / {quotation.concernpersonemail || "-"}
+                                </div>
                                 )}
                             </div>
-                            <div style={{ padding: 10, borderRight: border }}>
+                            {/* 05-Dec-2026 (Manish): the separate Date box repeated the quotation date - removed */}
+                            <div style={{ padding: 10 }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Enquiry No:</div>
                                 <div>{quotation.enquiry || "N/A"}</div>
-                            </div>
-                            <div style={{ padding: 10 }}>
-                                <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Date:</div>
-                                <div>{dayjs(quotation.added_on).format("DD.MM.YYYY")}</div>
                             </div>
                         </div>
 

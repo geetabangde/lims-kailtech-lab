@@ -108,7 +108,6 @@ export default function AddTrfStartJob() {
   // ── Refs for all required fields (scroll-to-error) ──────────────────────────
   const dateRef = useRef(null);
   const sampleReceivedOnRef = useRef(null);
-  const ctypeRef = useRef(null);
   const customeridRef = useRef(null);
   const specificpurposeRef = useRef(null);
   const letterrefnoRef = useRef(null);
@@ -119,8 +118,6 @@ export default function AddTrfStartJob() {
   const gstnoRef = useRef(null);
   const concernpersonnameRef = useRef(null);
   const ponumberRef = useRef(null);
-  const bdRef = useRef(null);
-  const promoterRef = useRef(null);
   const priorityRef = useRef(null);
   const pchargesRef = useRef(null);
   const witnessRef = useRef(null);
@@ -183,6 +180,13 @@ export default function AddTrfStartJob() {
     concernpersonmobile: "",
     quotationid: "0",
     customername: "",
+    // 05-Dec-2026 Testing TRF v2 (new booking form)
+    form_version: "2",
+    workordertype: "",
+    commitmentdate: "",
+    receiptcontactno: "",
+    receiptcompany: "",
+    dispatchinstruction: "",
     customeraddress: "",
   });
 
@@ -193,6 +197,7 @@ export default function AddTrfStartJob() {
     wdatetime: "",
     dateofdispatch: "",
     deadline: "",
+    commitmentdate: "",
   });
 
   // ── Errors object — all collected at once (AddInwardEntry pattern) ──────────
@@ -203,15 +208,15 @@ export default function AddTrfStartJob() {
   const [successMessage, setSuccessMessage] = useState("");
 
   // ── Dropdown options ────────────────────────────────────────────────────────
-  const [customerTypes, setCustomerTypes] = useState([]);
+  const [, setCustomerTypes] = useState([]);
   const [specificPurposes, setSpecificPurposes] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [bds, setBds] = useState([]);
-  const [promoters, setPromoters] = useState([]);
+  const [, setPromoters] = useState([]);
   const [choices, setChoices] = useState([]);
   const [modesOfReceipt, setModesOfReceipt] = useState([]);
   const [paymentModes, setPaymentModes] = useState([]);
-  const [certCollectionDetails, setCertCollectionDetails] = useState([]);
+  const [, setCertCollectionDetails] = useState([]);
 
   // ── Customer-dependent options ──────────────────────────────────────────────
   const [reportAddresses, setReportAddresses] = useState([]);
@@ -224,8 +229,8 @@ export default function AddTrfStartJob() {
   const [customerEmail, setCustomerEmail] = useState("");
 
   // ── Visibility toggles ──────────────────────────────────────────────────────
-  const [showPriorityCharges, setShowPriorityCharges] = useState(false);
-  const [showWitnessDetails, setShowWitnessDetails] = useState(false);
+  const [, setShowPriorityCharges] = useState(false);
+  const [, setShowWitnessDetails] = useState(false);
   const [showCourierDetails, setShowCourierDetails] = useState(false);
   const [showPaymentDetails, setShowPaymentDetails] = useState(true);
   const [showCustomerDetails, setShowCustomerDetails] = useState(false);
@@ -239,38 +244,12 @@ export default function AddTrfStartJob() {
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [loadingCustomer, setLoadingCustomer] = useState(false);
 
-  // ── ReactSelect styles (kept for certcollectiondetail multi-select) ─────────
-  const customSelectStyles = {
-    control: (base, state) => ({
-      ...base,
-      minHeight: "42px",
-      borderColor: state.isFocused ? "#3b82f6" : "rgb(209 213 219)",
-      boxShadow: state.isFocused ? "0 0 0 2px rgb(59 130 246 / 0.5)" : "none",
-      "&:hover": { borderColor: "#3b82f6" },
-      backgroundColor: "white",
-      borderRadius: "0.5rem",
-    }),
-    menu: (base) => ({ ...base, borderRadius: "0.5rem", zIndex: 9999 }),
-    menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-    multiValue: (base) => ({
-      ...base,
-      backgroundColor: "#dbeafe",
-      borderRadius: "0.25rem",
-    }),
-    multiValueLabel: (base) => ({ ...base, color: "#1e40af" }),
-    multiValueRemove: (base) => ({
-      ...base,
-      color: "#3b82f6",
-      "&:hover": { backgroundColor: "#3b82f6", color: "white" },
-    }),
-  };
 
   // ── Scroll to first error (AddInwardEntry pattern) ─────────────────────────
   const scrollToFirstError = useCallback(() => {
     const errorFields = [
       { field: "date", ref: dateRef },
       { field: "sample_received_on", ref: sampleReceivedOnRef },
-      { field: "ctype", ref: ctypeRef },
       { field: "customerid", ref: customeridRef },
       { field: "specificpurpose", ref: specificpurposeRef },
       { field: "letterrefno", ref: letterrefnoRef },
@@ -281,16 +260,21 @@ export default function AddTrfStartJob() {
       { field: "gstno", ref: gstnoRef },
       { field: "concernpersonname", ref: concernpersonnameRef },
       { field: "ponumber", ref: ponumberRef },
-      { field: "bd", ref: bdRef },
-      { field: "promoter", ref: promoterRef },
+      { field: "workordertype", ref: ponumberRef },
       { field: "priority", ref: priorityRef },
-      { field: "pcharges", ref: pchargesRef },
+      { field: "commitmentdate", ref: pchargesRef },
       { field: "witness", ref: witnessRef },
       { field: "modeofreciept", ref: modeofrecieptRef },
+      { field: "localcontact", ref: modeofrecieptRef },
+      { field: "receiptcontactno", ref: modeofrecieptRef },
+      { field: "receiptcompany", ref: modeofrecieptRef },
+      { field: "couriername", ref: modeofrecieptRef },
+      { field: "docketno", ref: modeofrecieptRef },
       { field: "paymentstatus", ref: paymentstatusRef },
       { field: "modeofpayment", ref: modeofpaymentRef },
       { field: "detailsofpayment", ref: detailsofpaymentRef },
       { field: "paymentamount", ref: paymentamountRef },
+      { field: "dispatchinstruction", ref: certcollectionremarkRef },
       { field: "certcollectionremark", ref: certcollectionremarkRef },
       { field: "deadline", ref: deadlineRef },
     ];
@@ -310,6 +294,26 @@ export default function AddTrfStartJob() {
       scrollToFirstError();
     }
   }, [errors, scrollToFirstError]);
+
+  // ── 09-Dec-2026 (lab): Concerned BD comes ONLY from Customer Master. No BD there -> TRF is stopped until it is set.
+  // "Re-check" reloads the customer list so the user can carry on after setting the BD (form is kept).
+  const [bdRechecking, setBdRechecking] = useState(false);
+  const recheckCustomerBd = async () => {
+    setBdRechecking(true);
+    try {
+      const res = await axios.get("/people/get-all-customers");
+      if (res.data?.data) {
+        setCustomers(res.data.data);
+        const c = res.data.data.find((x) => String(x.id) === String(formData.customerid));
+        if (c && c.bd) toast.success("Concerned BD found in Customer Master - you can save the TRF now");
+        else toast.error("Concerned BD is still not set in Customer Master for this customer");
+      }
+    } catch {
+      toast.error("Could not re-check the customer - please try again");
+    } finally {
+      setBdRechecking(false);
+    }
+  };
 
   // ── Fetch all dropdowns on mount ────────────────────────────────────────────
   useEffect(() => {
@@ -491,12 +495,7 @@ export default function AddTrfStartJob() {
     clearError(name);
   };
 
-  const handleReactSelectChange = (selectedOptions, fieldName) => {
-    const selectedValues = selectedOptions
-      ? selectedOptions.map((o) => o.value)
-      : [];
-    setFormData((prev) => ({ ...prev, [fieldName]: selectedValues }));
-  };
+
 
   const handleReportNameChange = async (e) => {
     const value = e.target.value;
@@ -566,7 +565,8 @@ export default function AddTrfStartJob() {
 
   const handleModeOfReceiptChange = (e) => {
     setFormData((prev) => ({ ...prev, modeofreciept: e.target.value }));
-    setShowCourierDetails(e.target.value !== "1");
+    setShowCourierDetails(e.target.value === "2");
+    clearError("modeofreciept");
   };
 
   const handlePaymentStatusChange = (e) => {
@@ -593,8 +593,8 @@ export default function AddTrfStartJob() {
     if (!formData.date) newErrors.date = "Date is required";
     if (!formData.sample_received_on)
       newErrors.sample_received_on = "Sample Received Date is required";
-    if (!formData.ctype) newErrors.ctype = "Customer Type is required";
     if (!formData.customerid) newErrors.customerid = "Customer is required";
+    else if (bdMissing) newErrors.customerid = "Concerned BD is not set for this customer - set the BD in Customer Master first";
     if (!formData.specificpurpose)
       newErrors.specificpurpose = "Specific Purpose is required";
     if (!formData.letterrefno)
@@ -614,13 +614,24 @@ export default function AddTrfStartJob() {
         newErrors.concernpersonname = "Concern Person is required";
     }
 
-    if (!formData.ponumber) newErrors.ponumber = "Work Order No is required";
-    if (!formData.bd) newErrors.bd = "Concerned BD is required";
-    if (!formData.promoter) newErrors.promoter = "Engineer is required";
+    if (!formData.workordertype) newErrors.workordertype = "Work Order type is required";
+    else if (formData.workordertype === "Quotation") {
+      if (!formData.quotationid || formData.quotationid === "0") newErrors.ponumber = "Quotation No. is required";
+    } else if (!formData.ponumber) newErrors.ponumber = `${formData.workordertype} number / details are required`;
     if (!formData.priority) newErrors.priority = "Priority Sample is required";
+    if (formData.priority === "1" && !formData.commitmentdate)
+      newErrors.commitmentdate = "Commitment Date is required for a priority sample";
     if (!formData.witness) newErrors.witness = "Witness Required is required";
     if (!formData.modeofreciept)
       newErrors.modeofreciept = "Mode of Receipt is required";
+    else if (formData.modeofreciept === "1") {
+      if (!formData.localcontact) newErrors.localcontact = "Person Name is required";
+      if (!formData.receiptcontactno) newErrors.receiptcontactno = "Contact Number is required";
+      if (!formData.receiptcompany) newErrors.receiptcompany = "Company Name is required";
+    } else if (formData.modeofreciept === "2") {
+      if (!formData.couriername) newErrors.couriername = "Courier/Cargo/Transport is required";
+      if (!formData.docketno) newErrors.docketno = "Docket/Airway Bill Number is required";
+    } else if (!formData.localcontact) newErrors.localcontact = "Receipt details are required";
 
     if (formData.paymentstatus !== "2") {
       if (!formData.modeofpayment)
@@ -631,8 +642,10 @@ export default function AddTrfStartJob() {
         newErrors.paymentamount = "Valid Payment Amount is required";
     }
 
-    if (!formData.certcollectionremark)
-      newErrors.certcollectionremark = "Description is required";
+    if (!formData.dispatchinstruction)
+      newErrors.dispatchinstruction = "Please select Yes or No";
+    else if (formData.dispatchinstruction === "1" && !formData.certcollectionremark)
+      newErrors.certcollectionremark = "Please enter the dispatch instruction";
 
     return newErrors;
   };
@@ -656,6 +669,7 @@ export default function AddTrfStartJob() {
       const submitData = new FormData();
 
       Object.keys(formData).forEach((key) => {
+        if (key === "bd") return; // 09-Dec-2026: BD only from Customer Master (server side)
         if (key === "certcollectiondetail") {
           if (Array.isArray(formData[key]) && formData[key].length > 0) {
             formData[key].forEach((item) => {
@@ -731,12 +745,20 @@ export default function AddTrfStartJob() {
     creditdays: c.creditdays || 0,
     creditamount: c.creditamount || 0,
     leftamount: c.leftamount || 0,
+    masterbd: c.bd ? String(c.bd) : "",
   }));
-  const customerTypeOptions = toOptions(customerTypes, (t) => t.name);
-  const specificPurposeOptions = toOptions(specificPurposes, (p) => p.name);
-  const bdOptions = toOptions(bds, (b) => `${b.firstname} ${b.lastname}`);
-  const promoterOptions = toOptions(promoters, (p) => p.name);
+  // 05-Dec-2026: only active purposes (Power Grid, Anish, Calibration No category retired)
+  const specificPurposeOptions = toOptions(specificPurposes.filter((p) => String(p.status ?? 1) === "1"), (p) => p.name);
+  // 07-Dec-2026 (lab): "Other" added for work orders that are none of the above - details typed in the box below
+  const workOrderTypeOptions = ["Quotation", "PO", "ARC", "Open Order", "TRF", "Other"].map((v) => ({ value: v, label: v === "Quotation" ? "Quotation No." : v }));
   const choiceOptions = toOptions(choices, (c) => c.name);
+  // 09-Dec-2026 (lab): Concerned BD only from Customer Master - no BD there = TRF cannot be saved
+  const selectedCustomer = customerOptions.find((o) => String(o.value) === String(formData.customerid));
+  const bdMissing = !!formData.customerid && !!selectedCustomer && !selectedCustomer.masterbd;
+  const masterBdName = (() => {
+    const b = selectedCustomer?.masterbd ? bds.find((x) => String(x.id) === String(selectedCustomer.masterbd)) : null;
+    return b ? `${b.firstname ?? ""} ${b.lastname ?? ""}`.trim() : "";
+  })();
   const modeOfReceiptOptions = toOptions(modesOfReceipt, (m) => m.name);
   const paymentModeOptions = toOptions(paymentModes, (m) => m.name);
   const reportAddressOptions = toOptions(
@@ -758,12 +780,6 @@ export default function AddTrfStartJob() {
       label: String(q.id).padStart(5, "0"),
     })),
   ];
-  const returnableOptions = choiceOptions;
-  const pchargesTypeOptions = [
-    { value: "1", label: "₹ (Rupees)" },
-    { value: "2", label: "% (Percentage)" },
-  ];
-  const wchargesTypeOptions = pchargesTypeOptions;
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
@@ -839,26 +855,6 @@ export default function AddTrfStartJob() {
                 <ErrMsg field="sample_received_on" />
               </div>
 
-              {/* Customer Type — SearchSelect */}
-              <div ref={ctypeRef}>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Customer Type <span className="text-red-500">*</span>
-                </label>
-                <SearchSelect
-                  options={customerTypeOptions}
-                  value={findOption(customerTypeOptions, formData.ctype)}
-                  onChange={(opt) => {
-                    clearError("ctype");
-                    setFormData((prev) => ({
-                      ...prev,
-                      ctype: opt ? opt.value : "",
-                    }));
-                  }}
-                  placeholder="Search Customer Type..."
-                  error={!!errors.ctype}
-                />
-                <ErrMsg field="ctype" />
-              </div>
               {/* Customer — SearchSelect */}
               <div ref={customeridRef}>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -885,6 +881,7 @@ export default function AddTrfStartJob() {
                       concernpersonemail: "",
                       concernpersonmobile: "",
                       quotationid: "0",
+                      bd: "",
                       modeofpayment: "",
                     }));
                     setReportAddresses([]);
@@ -1206,28 +1203,6 @@ export default function AddTrfStartJob() {
                   </div>
                 </div>
 
-                {/* Quotation — SearchSelect */}
-                <div className="px-5 py-5">
-                  <h4 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
-                    <span className="inline-block h-2 w-2 rounded-full bg-yellow-500"></span>
-                    Quotation
-                  </h4>
-                  <div className="max-w-sm">
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Quotation No.
-                    </label>
-                    <SearchSelect
-                      options={quotationOptions}
-                      value={findOption(quotationOptions, formData.quotationid)}
-                      onChange={(opt) => {
-                        handleQuotationChange({
-                          target: { value: opt ? opt.value : "0" },
-                        });
-                      }}
-                      placeholder="Search Quotation..."
-                    />
-                  </div>
-                </div>
               </div>
             )}
 
@@ -1254,30 +1229,54 @@ export default function AddTrfStartJob() {
 
               <div ref={ponumberRef}>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Work Order Number <span className="text-red-500">*</span>
+                  Work Order <span className="text-red-500">*</span>
                 </label>
-                <Input
-                  list="workordersuggest"
-                  name="ponumber"
-                  value={formData.ponumber}
-                  onChange={handleInputChange}
-                  className="w-full"
-                  placeholder="Enter work order number"
+                <SearchSelect
+                  options={workOrderTypeOptions}
+                  value={findOption(workOrderTypeOptions, formData.workordertype)}
+                  onChange={(opt) => {
+                    clearError("workordertype");
+                    clearError("ponumber");
+                    setFormData((prev) => ({ ...prev, workordertype: opt ? opt.value : "", quotationid: "0", ponumber: "" }));
+                  }}
+                  placeholder="Select Quotation No. / PO / ARC / Open Order / TRF / Other"
+                  error={!!errors.workordertype}
                 />
-                <datalist id="workordersuggest">
-                  {[
-                    "TRF",
-                    "Telephonic",
-                    "Email",
-                    "Verble",
-                    "Letter",
-                    "Challan",
-                  ].map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-                <ErrMsg field="ponumber" />
+                <ErrMsg field="workordertype" />
               </div>
+
+              {formData.workordertype === "Quotation" ? (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Quotation No. <span className="text-red-500">*</span>
+                  </label>
+                  <SearchSelect
+                    options={quotationOptions}
+                    value={findOption(quotationOptions, formData.quotationid)}
+                    onChange={(opt) => {
+                      clearError("ponumber");
+                      handleQuotationChange({ target: { value: opt ? opt.value : "0" } });
+                    }}
+                    placeholder={formData.customerid ? "Search Quotation..." : "Select the customer first"}
+                    error={!!errors.ponumber}
+                  />
+                  <ErrMsg field="ponumber" />
+                </div>
+              ) : formData.workordertype ? (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    {formData.workordertype === "Other" ? "Other Work Order Details" : `${formData.workordertype} Number / Details`} <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    name="ponumber"
+                    value={formData.ponumber}
+                    onChange={handleInputChange}
+                    className="w-full"
+                    placeholder={formData.workordertype === "Other" ? "Describe the work order (e.g. letter / email reference, date)" : `Enter ${formData.workordertype} number`}
+                  />
+                  <ErrMsg field="ponumber" />
+                </div>
+              ) : null}
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -1295,47 +1294,38 @@ export default function AddTrfStartJob() {
                 </p>
               </div>
 
-              {/* Concerned BD — SearchSelect */}
-              <div ref={bdRef}>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Concerned BD <span className="text-red-500">*</span>
-                </label>
-                <SearchSelect
-                  options={bdOptions}
-                  value={findOption(bdOptions, formData.bd)}
-                  onChange={(opt) => {
-                    clearError("bd");
-                    setFormData((prev) => ({
-                      ...prev,
-                      bd: opt ? opt.value : "",
-                    }));
-                  }}
-                  placeholder="Search BD..."
-                  error={!!errors.bd}
-                />
-                <ErrMsg field="bd" />
-              </div>
-
-              {/* Engineer — SearchSelect */}
-              <div ref={promoterRef}>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Engineer <span className="text-red-500">*</span>
-                </label>
-                <SearchSelect
-                  options={promoterOptions}
-                  value={findOption(promoterOptions, formData.promoter)}
-                  onChange={(opt) => {
-                    clearError("promoter");
-                    setFormData((prev) => ({
-                      ...prev,
-                      promoter: opt ? opt.value : "",
-                    }));
-                  }}
-                  placeholder="Search Engineer..."
-                  error={!!errors.promoter}
-                />
-                <ErrMsg field="promoter" />
-              </div>
+              {bdMissing && (
+                <div className="md:col-span-2 rounded-lg border-2 border-red-400 bg-red-50 p-4 dark:bg-dark-700" role="alert">
+                  <p className="text-sm font-semibold text-red-700">Concerned BD is not set for this customer</p>
+                  <p className="mt-1 text-sm text-red-700">
+                    The TRF cannot be saved until the Concerned BD is set in Customer Master. Please set the BD first, then press &quot;Re-check&quot; - the form you have filled stays as it is.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a
+                      href={`/dashboards/people/customers/edit/${formData.customerid}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center rounded-md bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700"
+                    >
+                      Set BD in Customer Master
+                    </a>
+                    <button
+                      type="button"
+                      onClick={recheckCustomerBd}
+                      disabled={bdRechecking}
+                      className="h-9 rounded-md border border-red-400 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+                    >
+                      {bdRechecking ? "Checking..." : "Re-check"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!bdMissing && masterBdName && (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Concerned BD</label>
+                  <p className="text-sm text-gray-800">{masterBdName} <span className="text-xs text-gray-500">(from Customer Master)</span></p>
+                </div>
+              )}
 
               {/* Priority Sample — SearchSelect */}
               <div ref={priorityRef}>
@@ -1356,44 +1346,26 @@ export default function AddTrfStartJob() {
                 <ErrMsg field="priority" />
               </div>
 
-              {showPriorityCharges && (
-                <>
-                  <div ref={pchargesRef}>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Priority Testing Charges
-                    </label>
-                    <Input
-                      type="number"
-                      name="pcharges"
-                      value={formData.pcharges}
-                      onChange={handleInputChange}
-                      className="w-full"
-                      min="0"
-                      step="0.01"
-                    />
-                    <ErrMsg field="pcharges" />
-                  </div>
-                  {/* Charge Type — SearchSelect */}
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Charge Type
-                    </label>
-                    <SearchSelect
-                      options={pchargesTypeOptions}
-                      value={findOption(
-                        pchargesTypeOptions,
-                        formData.pchargestype,
-                      )}
-                      onChange={(opt) => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          pchargestype: opt ? opt.value : "1",
-                        }));
-                      }}
-                      placeholder="Select Charge Type..."
-                    />
-                  </div>
-                </>
+              {formData.priority === "1" && (
+                <div ref={pchargesRef}>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Commitment Date (promised to customer) <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    type="date"
+                    value={dateInputs.commitmentdate}
+                    min={todayDisplay}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      clearError("commitmentdate");
+                      setDateInputs((prev) => ({ ...prev, commitmentdate: v }));
+                      setFormData((prev) => ({ ...prev, commitmentdate: v }));
+                    }}
+                    className="w-full"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">This date becomes the due date (TAT) for the chemist.</p>
+                  <ErrMsg field="commitmentdate" />
+                </div>
               )}
             </div>
 
@@ -1421,81 +1393,6 @@ export default function AddTrfStartJob() {
                 <ErrMsg field="witness" />
               </div>
 
-              {showWitnessDetails && (
-                <>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Witness Date
-                    </label>
-                    <Input
-                      type="date"
-                      name="wdatetime"
-                      value={dateInputs.wdatetime}
-                      onChange={handleDateChange}
-                      className="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Witness Time
-                    </label>
-                    <Input
-                      type="time"
-                      name="wtime"
-                      value={formData.wtime}
-                      onChange={handleInputChange}
-                      className="w-full"
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Witness Details
-                    </label>
-                    <Input
-                      type="text"
-                      name="wdetail"
-                      value={formData.wdetail}
-                      onChange={handleInputChange}
-                      className="w-full"
-                      placeholder="Names of persons"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Witness Charges
-                    </label>
-                    <Input
-                      type="number"
-                      name="wcharges"
-                      value={formData.wcharges}
-                      onChange={handleInputChange}
-                      className="w-full"
-                      min="0"
-                      step="0.01"
-                    />
-                  </div>
-                  {/* Witness Charge Type — SearchSelect */}
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Charge Type
-                    </label>
-                    <SearchSelect
-                      options={wchargesTypeOptions}
-                      value={findOption(
-                        wchargesTypeOptions,
-                        formData.wchargestype,
-                      )}
-                      onChange={(opt) => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          wchargestype: opt ? opt.value : "1",
-                        }));
-                      }}
-                      placeholder="Select Charge Type..."
-                    />
-                  </div>
-                </>
-              )}
             </div>
 
             {/* ━━━━ 4. MODE OF RECEIPT ━━━━ */}
@@ -1525,25 +1422,40 @@ export default function AddTrfStartJob() {
                 <ErrMsg field="modeofreciept" />
               </div>
 
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Local Contact of Courier/Cargo/Person Name
-                </label>
-                <Input
-                  type="text"
-                  name="localcontact"
-                  value={formData.localcontact}
-                  onChange={handleInputChange}
-                  className="w-full"
-                  placeholder="Enter local contact name"
-                />
-              </div>
+              {formData.modeofreciept === "1" && (
+                <>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Person Name <span className="text-red-500">*</span></label>
+                    <Input type="text" name="localcontact" value={formData.localcontact} onChange={handleInputChange} className="w-full" placeholder="Name of the person who brought the sample" />
+                    <ErrMsg field="localcontact" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Contact Number <span className="text-red-500">*</span></label>
+                    <Input type="text" name="receiptcontactno" value={formData.receiptcontactno} onChange={handleInputChange} className="w-full" placeholder="Mobile number" />
+                    <ErrMsg field="receiptcontactno" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Company Name <span className="text-red-500">*</span></label>
+                    <Input type="text" name="receiptcompany" value={formData.receiptcompany} onChange={handleInputChange} className="w-full" placeholder="Company of the person" />
+                    <ErrMsg field="receiptcompany" />
+                  </div>
+                </>
+              )}
+              {formData.modeofreciept && formData.modeofreciept !== "1" && (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Local Contact of Courier/Cargo/Person Name {formData.modeofreciept !== "2" && <span className="text-red-500">*</span>}
+                  </label>
+                  <Input type="text" name="localcontact" value={formData.localcontact} onChange={handleInputChange} className="w-full" placeholder="Enter details" />
+                  <ErrMsg field="localcontact" />
+                </div>
+              )}
 
               {showCourierDetails && (
                 <>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Courier/Cargo/Transport
+                      Courier/Cargo/Transport {formData.modeofreciept === "2" && <span className="text-red-500">*</span>}
                     </label>
                     <Input
                       type="text"
@@ -1553,6 +1465,7 @@ export default function AddTrfStartJob() {
                       className="w-full"
                       placeholder="Enter courier name"
                     />
+                    <ErrMsg field="couriername" />
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -1568,7 +1481,7 @@ export default function AddTrfStartJob() {
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Docket/Airway Bill Number
+                      Docket/Airway Bill Number {formData.modeofreciept === "2" && <span className="text-red-500">*</span>}
                     </label>
                     <Input
                       type="text"
@@ -1578,6 +1491,7 @@ export default function AddTrfStartJob() {
                       className="w-full"
                       placeholder="Enter docket number"
                     />
+                    <ErrMsg field="docketno" />
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -1683,36 +1597,27 @@ export default function AddTrfStartJob() {
               )}
             </div>
 
-            {/* ━━━━ 6. CERTIFICATE COLLECTION DETAILS ━━━━ */}
+            {/* ━━━━ 6. CERTIFICATE / INVOICE COLLECTION ━━━━ (05-Dec-2026: sections 7 Special Instructions and 8 Notes removed) */}
             <h4 className="text-md mt-8 mb-4 border-b pb-2 font-semibold text-gray-700">
-              6. CERTIFICATE COLLECTION DETAILS (Please tick)
+              6. CERTIFICATE / INVOICE COLLECTION
             </h4>
             <div className="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div>
+              <div ref={certcollectionremarkRef}>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Certificate Collect As
+                  Any special instruction for dispatch of certificate / invoice? <span className="text-red-500">*</span>
                 </label>
-                <ReactSelect
-                  isMulti
-                  options={certCollectionDetails.map((d) => ({
-                    value: d.id,
-                    label: d.name,
-                  }))}
-                  value={certCollectionDetails
-                    .filter((d) => formData.certcollectiondetail.includes(d.id))
-                    .map((d) => ({ value: d.id, label: d.name }))}
-                  onChange={(selected) =>
-                    handleReactSelectChange(selected, "certcollectiondetail")
-                  }
-                  styles={customSelectStyles}
-                  placeholder="Select certificate collection methods..."
-                  menuPortalTarget={document.body}
-                  isClearable
-                  isSearchable
+                <SearchSelect
+                  options={choiceOptions}
+                  value={findOption(choiceOptions, formData.dispatchinstruction)}
+                  onChange={(opt) => {
+                    clearError("dispatchinstruction");
+                    clearError("certcollectionremark");
+                    setFormData((prev) => ({ ...prev, dispatchinstruction: opt ? opt.value : "", certcollectionremark: opt?.value === "1" ? prev.certcollectionremark : "" }));
+                  }}
+                  placeholder="Select Yes / No"
+                  error={!!errors.dispatchinstruction}
                 />
-                <p className="mt-1 text-xs text-gray-500">
-                  Select multiple certificate collection methods
-                </p>
+                <ErrMsg field="dispatchinstruction" />
               </div>
 
               <div>
@@ -1735,99 +1640,24 @@ export default function AddTrfStartJob() {
                 )}
               </div>
 
-              <div className="md:col-span-2" ref={certcollectionremarkRef}>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Description <span className="text-red-500">*</span>
-                </label>
-                <Input
-                  type="text"
-                  name="certcollectionremark"
-                  value={formData.certcollectionremark}
-                  onChange={handleInputChange}
-                  className="w-full"
-                  placeholder="Enter description"
-                />
-                <ErrMsg field="certcollectionremark" />
-              </div>
-            </div>
-
-            {/* ━━━━ 7. SPECIAL INSTRUCTIONS ━━━━ */}
-            <h4 className="text-md mt-8 mb-4 border-b pb-2 font-semibold text-gray-700">
-              7. SPECIAL INSTRUCTIONS
-            </h4>
-            <div className="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {/* Any Returnable Items — SearchSelect */}
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Any Returnable Items
-                </label>
-                <SearchSelect
-                  options={returnableOptions}
-                  value={findOption(returnableOptions, formData.returnable)}
-                  onChange={(opt) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      returnable: opt ? opt.value : "",
-                    }));
-                  }}
-                  placeholder="Select..."
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Documents Submitted, if any (Details)
-                </label>
-                <Input
-                  type="text"
-                  name="documents"
-                  value={formData.documents}
-                  onChange={handleInputChange}
-                  className="w-full"
-                  placeholder="Enter document details"
-                />
-              </div>
-              <div ref={deadlineRef}>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Any Deadline
-                </label>
-                <Input
-                  type="date"
-                  name="deadline"
-                  value={dateInputs.deadline}
-                  onChange={handleDateChange}
-                  className="w-full"
-                />
-                <ErrMsg field="deadline" />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Any Special Request
-                </label>
-                <Textarea
-                  name="specialrequest"
-                  value={formData.specialrequest}
-                  onChange={handleInputChange}
-                  className="w-full"
-                  rows={3}
-                  placeholder="Enter any special requests"
-                />
-              </div>
-            </div>
-
-            {/* ━━━━ 8. NOTES ━━━━ */}
-            <h4 className="text-md mt-8 mb-4 border-b pb-2 font-semibold text-gray-700">
-              8. NOTES
-            </h4>
-            <div className="mb-6">
-              <Textarea
-                name="notes"
-                value={formData.notes}
-                onChange={handleInputChange}
-                className="w-full"
-                rows={4}
-                placeholder="Enter any additional notes or remarks"
-              />
+              {formData.dispatchinstruction === "1" && (
+                <div className="md:col-span-2">
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Dispatch instruction <span className="text-red-500">*</span>
+                  </label>
+                  <Textarea
+                    name="certcollectionremark"
+                    value={formData.certcollectionremark}
+                    onChange={handleInputChange}
+                    className="w-full"
+                    rows={3}
+                    maxLength={100}
+                    placeholder="Shown to the team when the report / invoice is dispatched"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">{(formData.certcollectionremark || "").length}/100</p>
+                  <ErrMsg field="certcollectionremark" />
+                </div>
+              )}
             </div>
 
             {/* Submit */}
@@ -1843,7 +1673,7 @@ export default function AddTrfStartJob() {
               <Button
                 type="submit"
                 color="primary"
-                disabled={loading}
+                disabled={loading || bdMissing}
                 className="px-6"
               >
                 {loading ? (

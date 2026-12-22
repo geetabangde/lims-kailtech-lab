@@ -27,6 +27,7 @@ import { useParams, useNavigate } from "react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import axios from "utils/axios";
 import { toast } from "sonner";
+import { bisEinvoiceGuard } from "./bisEinvoiceGuard";
 import { Page } from "components/shared/Page";
 import { parseUserPermissions } from "utils/permissions";
 import logo from "assets/krtc.jpg";
@@ -866,6 +867,13 @@ export default function ViewItemizedBill() {
       const dateParts = invoice.approved_on ? invoice.approved_on.split(' ')[0].split('-') : [];
       const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : "";
 
+      // Alankit rejects a buyer Location shorter than 3 characters (error 5002)
+      const buyerLoc = String(invoice._address?.city || invoice._address?.billing_city || "").trim();
+      if (buyerLoc.length < 3) {
+        toast.error("Customer address city is missing or invalid. Please correct the city in the customer address, then generate the E-Invoice again.");
+        return;
+      }
+
       const payload = {
         Version: "1.1",
         TranDtls: { TaxSch: "GST", SupTyp: supTyp, RegRev: "N", EcmGstin: null, IgstOnIntra: "N" },
@@ -884,7 +892,7 @@ export default function ViewItemizedBill() {
           LglNm: invoice.customername ? invoice.customername.substring(0, 99) : "",
           Pos: isOutsideIndia ? "96" : (isNaN(Number(statecode)) ? "96" : String(statecode).padStart(2, '0')),
           Addr1: (invoice._address?.address || invoice.address || "").replace(/[\r\n]+/g, ' ').substring(0, 99),
-          Loc: invoice._address?.city || "",
+          Loc: buyerLoc,
           Pin: isOutsideIndia ? 999999 : (() => {
             const rawPin = String(invoice._address?.pincode || "");
             const match = rawPin.match(/\b\d{6}\b/);
@@ -928,6 +936,12 @@ export default function ViewItemizedBill() {
         ExpDtls: { CntCode: "IN" }
       };
 
+      // BIS Phase B (10-Dec-2026): a BIS parameter-wise bill must add up before it is sent (Normal / Fix Cost: no change)
+      const bisStop = await bisEinvoiceGuard(id, payload, invoice);
+      if (bisStop) {
+        toast.error(bisStop);
+        return;
+      }
       await axios.post(`/einvoice/generate?invoiceid=${id}`, payload);
       toast.success("E-Invoice generated");
       setEinvModal(false);

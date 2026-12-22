@@ -7,6 +7,7 @@ import axios from "utils/axios";
 // Local Imports
 import { Page } from "components/shared/Page";
 import { Card } from "components/ui";
+import { AllVersionsButton } from "components/shared/AllVersionsButton";
 import {
   //PrintWithLHButton, // Keeping for reference if needed
 } from "./TestReportPdf";
@@ -145,6 +146,8 @@ export default function FinalReportDetail() {
               {/* PHP: Print Report Without Letter Head (2 Signs) */}
               <PrintExportTestingReportWOLHTwoSignButton report={report} />
               <PrintAacReportButton report={report} />
+              {/* 18-Dec-2026: the latest report and the whole series (original, /1, /2 ...) so it is clear which copy is the final one */}
+              {[267, 202, 411, 203, 204, 412, 503].some((p) => (localStorage.getItem("userPermissions") || "").replace(/"/g, "").split(",").map(Number).includes(p)) && <AllVersionsButton id={tid} label="Latest and all versions" />}
             </div>
           </div>
 

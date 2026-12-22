@@ -19,7 +19,7 @@ import { calculateSTDFValues, createSTDFRows, getSTDFTableConfig } from './Obser
 import ObservationAPG, { calculateAPGValues, createAPGRows, getAPGTableConfig } from './Observations/ObservationAPG';
 import ObservationUTM, { calculateUTMValues } from './Observations/ObservationUTM';
 import ObservationAUTM from './Observations/ObservationAUTM';
-import ObservationCustom, { calculateCustomValues } from './Observations/ObservationCustom';
+import ObservationCustom, { calculateCustomValues, isIrregularConvertedLc } from './Observations/ObservationCustom';
 import ObservationEXM, { calculateEXMValues } from './Observations/ObservationEXM';
 import ObservationWBN, { calculateWBNValues } from './Observations/ObservationWBN';
 import ObservationWB, { calculateWBValues } from './Observations/ObservationWB';
@@ -1662,7 +1662,7 @@ const CalibrateStep3 = () => {
               let targetLc = undefined;
               if (layout.uucObsIndices.includes(col)) {
                 targetLc = point?.matrix?.leastcount ?? instrument?.leastcount;
-              } else if (layout.masterObsIndices.includes(col)) {
+              } else if (layout.masterObsIndices.includes(col) && !isIrregularConvertedLc(point?.master_matrix)) {
                 targetLc = point?.master_matrix?.leastcount ?? instrument?.masterleastcount;
               }
 
@@ -3382,8 +3382,12 @@ const CalibrateStep3 = () => {
         ? getDecimalPlaces(masterLc)
         : 3;
 
+      // 05-Dec-2026 (Pooja, KC/MF/01): when the master least count has fewer than 3 decimals (e.g. 0.1)
+      // the average follows it (450.48 -> 450.5) so the Error is taken from the same rounded value.
+      // Master LC with 3+ decimals or unknown: unchanged (3 decimals).
+      const avgDec = masterDec < 3 ? masterDec : 3;
       result.average = obsValues.length
-        ? (obsValues.reduce((sum, val) => sum + val, 0) / obsValues.length).toFixed(3)
+        ? (obsValues.reduce((sum, val) => sum + val, 0) / obsValues.length).toFixed(avgDec)
         : '';
       const nominalValue = parsedValues[2];
       result.error = result.average && nominalValue
@@ -4870,7 +4874,7 @@ const CalibrateStep3 = () => {
               let targetLc = undefined;
               if (layout.uucObsIndices.includes(colIndex)) {
                 targetLc = point?.matrix?.leastcount ?? instrument?.leastcount;
-              } else if (layout.masterObsIndices.includes(colIndex)) {
+              } else if (layout.masterObsIndices.includes(colIndex) && !isIrregularConvertedLc(point?.master_matrix)) {
                 targetLc = point?.master_matrix?.leastcount ?? instrument?.masterleastcount;
               }
 
@@ -10318,6 +10322,25 @@ const CalibrateStep3 = () => {
     }
   };
 
+  // Biomedical Visual Inspection / Basic Safety Test: save each value on blur (same row key as the final
+  // Submit: calibrationpoint = test id, type = visualtestN / electricalsafetyN, repeatable 0) so the
+  // value is still there when the page is reopened before the final Submit.
+  const handleBiomedicalSafetyBlur = async (type, calibrationpoint, value) => {
+    const v = String(value ?? '').trim();
+    if (!type || v === '') return;
+    try {
+      const token = localStorage.getItem('authToken');
+      await axios.post(
+        `${JWT_HOST_API}/calibrationprocess/set-observations`,
+        { inwardid: inwardId, instid: instId, calibrationpoint, type, repeatable: '0', value: v },
+        { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } }
+      );
+    } catch (error) {
+      console.error('Error saving visual/safety value:', error);
+      toast.error('Failed to save value');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -12228,6 +12251,7 @@ const CalibrateStep3 = () => {
                         setSafetyTestInputs={setSafetyTestInputs}
                         handleBiomedicalInputChange={handleBiomedicalInputChange}
                         handleBiomedicalInputBlur={handleBiomedicalInputBlur}
+                        handleBiomedicalSafetyBlur={handleBiomedicalSafetyBlur}
                         validateDecimalPlaces={validateDecimalPlaces}
                         observationErrors={observationErrors}
                         setObservationErrors={setObservationErrors}
@@ -13092,6 +13116,9 @@ const CalibrateStep3 = () => {
                                     if (selectedTableData.id === 'observationmt') {
                                       const repeatableCycle = parseInt(selectedTableData.hiddenInputs?.repeatables?.[rowIndex], 10) || 5;
                                       isObs45Disabled = (colIndex >= 2 && colIndex <= 6 && colIndex >= 2 + repeatableCycle);
+                                    } else if (selectedTableData.id === 'observationmsr' && Number(instrument?.instid) === 226) {
+                                      // 19-Dec-2026 (Prateek / Pooja): Measuring Pin / Flush Pin Gauge only - Observation 1-5 editable on every row.
+                                      isObs45Disabled = false;
                                     } else if (['observationmsr', 'observationexm', 'observationvc', 'observationfg', 'observationhg'].includes(selectedTableData.id)) {
                                       isObs45Disabled = !isLastRow && (colIndex === 5 || colIndex === 6);
                                     } else if (selectedTableData.id === 'observationgtm') {

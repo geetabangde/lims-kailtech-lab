@@ -10,7 +10,8 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 
 // Local Imports
@@ -49,6 +50,10 @@ export default function OrdersDatatableV1() {
 
   // ── State Management (All hooks must be called before any conditional returns) ──
   const [orders, setOrders] = useState([]);
+  // 17-Dec-2026: opened from the dashboard Indent card: ?mine=1&show=all|pending|completed = the person's own indents of this financial year, same rule as the card
+  const [sp] = useSearchParams();
+  const showFilter = sp.get("show");
+  const mineOnly = sp.get("mine") === "1";
   const [loading, setLoading] = useState(true);
   const [tableSettings, setTableSettings] = useState({
     enableFullScreen: false,
@@ -93,14 +98,29 @@ export default function OrdersDatatableV1() {
     }
   };
 
+  const shownOrders = useMemo(() => {
+    if (!mineOnly && !showFilter) return orders;
+    const me = Number(localStorage.getItem("userId") || 0);
+    const d = new Date();
+    const fyFrom = `${d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1}-04-01`;
+    return orders.filter((o) => {
+      if (mineOnly && Number(o.admin_id) !== me) return false;
+      if (mineOnly && String(o.added_on || "").slice(0, 10) < fyFrom) return false;
+      const st = Number(o.status);
+      if (showFilter === "pending") return st === 1 || st === 2 || st === 4 || st === 5;
+      if (showFilter === "completed") return st === 3;
+      return st !== 91 && st !== 99;
+    });
+  }, [orders, mineOnly, showFilter]);
+
   // ── Table Configuration (All hooks must be called before any conditional returns) --------------------------------
   const table = useReactTable({
-    data: orders,
+    data: shownOrders,
     columns: columns,
     state: {
       globalFilter,
       sorting,
-      columnVisibility,
+      columnVisibility: { ...columnVisibility, id: false },
       columnPinning,
       tableSettings,
     },

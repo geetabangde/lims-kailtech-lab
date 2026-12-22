@@ -1,6 +1,7 @@
 // Import Dependencies
 import { useLocation } from "react-router";
-import { useRef, useState, useMemo } from "react"; // Add useMemo
+import { useRef, useState, useMemo, useEffect } from "react"; // Add useMemo
+import { useAuthContext } from "app/contexts/auth/context";
 import {
   useDidUpdate,
   useIsomorphicEffect,
@@ -26,6 +27,14 @@ export function Menu() {
 
   // ✅ Fetch labs data from context
   const { labs, loading } = useLabsContext();
+  // 05-Dec-2026: rebuild the menu when the logged-in user or the dashboard layout changes (MIS link was stale until a refresh).
+  const { user: authUser } = useAuthContext();
+  const [navTick, setNavTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setNavTick((t) => t + 1);
+    window.addEventListener("dashboard-layout-changed", bump);
+    return () => window.removeEventListener("dashboard-layout-changed", bump);
+  }, []);
 
   // ✅ Generate dynamic navigation config
   const dynamicNavigation = useMemo(() => {
@@ -43,7 +52,8 @@ export function Menu() {
     newNavigation[dashboardsIndex] = updatedDashboards;
 
     return newNavigation;
-  }, [labs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labs, authUser, navTick]);
 
   const activeGroup = dynamicNavigation.find((item) => {
     if (item.path) return isRouteActive(item.path, pathname);

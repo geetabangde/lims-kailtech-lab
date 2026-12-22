@@ -10,6 +10,7 @@ const statusMap = {
   0: { label: "Pending", color: "warning" },
   1: { label: "Approved", color: "success" },
   2: { label: "Completed", color: "info" },
+  4: { label: "Amended - pending review", color: "primary" },
   99: { label: "Rejected", color: "error" },
 };
 

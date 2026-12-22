@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import CertificateOptions, { canUseCertificateOptions } from "./CertificateOptions";
+import CertificateVersions from "./CertificateVersions";
 
 // Ensure location is available (e.g., with React Router or window object)
 const searchParams =
@@ -327,6 +328,7 @@ const clsx = (...classes) => classes.filter(Boolean).join(" ");
 export function PerformActions({ item, onAction, inwardId, caliblocation, calibacc }) {
   // Theme state for light/dark mode
   const [theme, setTheme] = useState("light");
+  const [showVersions, setShowVersions] = useState(false); // 17-Dec-2026: original + revised certificate copies
 
   const pathParts =
     typeof window !== "undefined" ? window.location.pathname.split("/") : [];
@@ -1062,6 +1064,18 @@ export function PerformActions({ item, onAction, inwardId, caliblocation, caliba
             </button>
           );
         })}
+
+        {Number(item.rev) > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowVersions(true)}
+            className="inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-700 hover:bg-teal-100"
+            title="Original certificate and every revised copy"
+          >
+            <span className="whitespace-nowrap">Certificate versions (original + revised)</span>
+          </button>
+        )}
+        {showVersions && <CertificateVersions inwardId={inwardId} instId={item.id} onClose={() => setShowVersions(false)} />}
 
         {canUseCertificateOptions() &&
           filteredActions.some((a) => ["viewCertificate", "viewApprovedCertificate", "viewCertificateWithLH"].includes(a.action)) && (

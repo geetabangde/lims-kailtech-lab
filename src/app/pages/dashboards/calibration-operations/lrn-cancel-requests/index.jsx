@@ -10,7 +10,9 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { pendingFromUrl, filterPendingRows } from "utils/cardFilter"; // 07-Dec-2026 dashboard card filter
+import { CardFilterNote } from "components/shared/CardFilterNote";
 import { useNavigate } from "react-router";
 
 import axios from "utils/axios";
@@ -117,8 +119,12 @@ export default function OrdersDatatableV1() {
 
   const [autoResetPageIndex, skipAutoResetPageIndex] = useSkipper();
 
+  // 07-Dec-2026: opened from a dashboard card (?pending=1) -> show only the records the card counts
+  const [pendingOnly, setPendingOnly] = useState(pendingFromUrl);
+  const viewData = useMemo(() => (pendingOnly ? filterPendingRows(orders, { finYear: true }) : orders), [orders, pendingOnly]);
+
   const table = useReactTable({
-    data: orders,
+    data: viewData,
     columns: columns,
     state: {
       globalFilter,
@@ -221,6 +227,17 @@ export default function OrdersDatatableV1() {
               "dark:bg-dark-900 fixed inset-0 z-61 bg-white pt-3",
           )}
         >
+          {pendingOnly && (
+            <CardFilterNote
+              shown={viewData.length}
+              total={(orders || []).length}
+              label="pending LRN cancel request(s) of this financial year"
+              onShowAll={() => {
+                setPendingOnly(false);
+                window.history.replaceState(null, "", window.location.pathname);
+              }}
+            />
+          )}
           <Toolbar table={table} />
           <div
             className={clsx(

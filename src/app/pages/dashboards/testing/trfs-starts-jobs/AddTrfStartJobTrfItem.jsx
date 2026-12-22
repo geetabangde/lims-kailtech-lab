@@ -479,9 +479,33 @@ export default function TrfProductsList() {
   const canAddItem = trfStatusNum === 0 || trfStatusNum === 98;
   const canSubmitReview = trfStatusNum === 0 && activeItemCount > 0;
 
+  // 05-Dec-2026 Testing TRF v2: discount and charges are entered once here, before Submit For Review (used by the invoice).
+  const CHARGE_FIELDS = [
+    ["freight", "Freight Charges"],
+    ["mobilisation", "Mobilization and Demobilization Charges"],
+    ["wcharges", "Witness Charges"],
+    ["samplehandling", "Sample Handling"],
+    ["samplepreparation", "Sample Preparation Charges"],
+  ];
+  const [chargesModal, setChargesModal] = useState(null);
+  const [chargesSaving, setChargesSaving] = useState(false);
+
   const handleSubmitForReview = async () => {
+    let v2 = false;
     try {
-      await axios.post(`testing/submit-for-review-trf`, { trfid: Number(id) });
+      const trfRes = await axios.get(`/testing/get-trf-byid/${id}`);
+      v2 = Number(trfRes.data?.data?.form_version) === 2;
+    } catch { /* old flow */ }
+    if (v2) {
+      setChargesModal({ discnumber: "0", disctype: "1", freight: "0", mobilisation: "0", wcharges: "0", samplehandling: "0", samplepreparation: "0" });
+      return;
+    }
+    await doSubmitForReview({});
+  };
+
+  const doSubmitForReview = async (charges) => {
+    try {
+      await axios.post(`testing/submit-for-review-trf`, { trfid: Number(id), ...charges });
       toast.success("TRF Sent for Review ✅");
       navigate("/dashboards/testing/trfs-starts-jobs/");
     } catch (err) {
@@ -682,6 +706,48 @@ export default function TrfProductsList() {
             </div>
             <div className="hidden md:block"></div> {/* Empty spacer for right side */}
           </div>
+
+          {chargesModal && (
+            <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4">
+              <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl dark:bg-dark-800">
+                <h3 className="mb-1 text-base font-semibold text-gray-800 dark:text-gray-100">Discount and charges</h3>
+                <p className="mb-4 text-xs text-gray-500">For the whole TRF (not per item). Enter 0 where not applicable.</p>
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-center gap-2">
+                    <label className="w-1/2">Discount <span className="text-red-500">*</span></label>
+                    <input type="number" min="0" step="any" value={chargesModal.discnumber} onChange={(e) => setChargesModal((p) => ({ ...p, discnumber: e.target.value }))} className="w-1/4 rounded border border-gray-300 px-2 py-1 dark:border-dark-500 dark:bg-dark-700" />
+                    <select value={chargesModal.disctype} onChange={(e) => setChargesModal((p) => ({ ...p, disctype: e.target.value }))} className="w-1/4 rounded border border-gray-300 px-2 py-1 dark:border-dark-500 dark:bg-dark-700">
+                      <option value="1">%</option>
+                      <option value="2">₹</option>
+                    </select>
+                  </div>
+                  {CHARGE_FIELDS.map(([k, label]) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <label className="w-1/2">{label} <span className="text-red-500">*</span></label>
+                      <input type="number" min="0" step="any" value={chargesModal[k]} onChange={(e) => setChargesModal((p) => ({ ...p, [k]: e.target.value }))} className="w-1/2 rounded border border-gray-300 px-2 py-1 dark:border-dark-500 dark:bg-dark-700" />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-5 flex justify-end gap-3">
+                  <button type="button" disabled={chargesSaving} onClick={() => setChargesModal(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">Cancel</button>
+                  <button
+                    type="button"
+                    disabled={chargesSaving}
+                    onClick={async () => {
+                      const bad = ["discnumber", ...CHARGE_FIELDS.map(([k]) => k)].find((k) => chargesModal[k] === "" || Number(chargesModal[k]) < 0 || Number.isNaN(Number(chargesModal[k])));
+                      if (bad) { toast.error("Please enter all charges (0 if none)"); return; }
+                      setChargesSaving(true);
+                      await doSubmitForReview(chargesModal);
+                      setChargesSaving(false);
+                    }}
+                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  >
+                    {chargesSaving ? "Submitting..." : "Submit For Review"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {canSubmitReview && (
             <button

@@ -320,7 +320,7 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
         setServerBlockers(err.response.data.blockers);
         toast.error('Dispatch stopped - no email was sent. See the reasons shown in red on screen.');
       } else {
-        toast.error(err.response?.data?.message || 'Error queueing dispatch.');
+        toast.error(err.response?.data?.message || (err.response?.data?.errors && String(Object.values(err.response.data.errors)[0] ?? '').replace(/,.*$/, '')) || 'Error queueing dispatch.');
       }
     } finally {
       setIsSubmitting(false);

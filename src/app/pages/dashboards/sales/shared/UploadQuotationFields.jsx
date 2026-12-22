@@ -109,6 +109,12 @@ export const buildUploadFormData = (payload, extra) => {
   return fd;
 };
 
+// 07-Dec-2026: utils/axios rejects with the server's response BODY ({ status, message }) or a text, not the axios error,
+// so err.response.data.message is always empty there -> read every shape (the duplicate-number message was hidden).
+export const errorText = (err, fallback) =>
+  err?.response?.data?.message || err?.response?.data?.error || err?.message || err?.error ||
+  (typeof err === "string" ? err : "") || fallback;
+
 // Client-side checks shared by the three forms; returns an error text or "".
 export const checkUploadInputs = ({ number, file }) => {
   if (!number.trim()) return "Enter the quotation number - it is compulsory for an uploaded quotation";

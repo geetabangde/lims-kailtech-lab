@@ -394,19 +394,49 @@ const ObservationWB = ({
 };
 
 // Exported calculation function for use in CalibrateStep3
-export const calculateWBValues = (rowData, rowIndex, selectedTableData, instrument) => {
+export const calculateWBValues = (rowData, rowIndex, selectedTableData, instrument, point) => {
   const result = {};
 
   const weighingCount = selectedTableData?.weighingCount || 0;
   const repeatabilityCount = selectedTableData?.repeatabilityCount || 0;
 
-  const getDecimalPlaces = (val) => {
-    if (!val || val === 'NA') return 3;
-    const str = val.toString();
-    const parts = str.split('.');
-    return parts.length > 1 ? parts[1].length : 0;
+  const getDecimalsFromStr = (s) => {
+    if (!s || s === 'NA') return 0;
+    const str = String(s).trim();
+    if (str.includes('.')) {
+      return str.split('.')[1].length;
+    }
+    return 0;
   };
-  const decimalPlaces = getDecimalPlaces(instrument?.leastcount || '0.001');
+
+  // Determine decimal places:
+  let decimalPlaces = 3; // safe fallback for WB in kg
+  if (point) {
+    if (point.lc_decimals !== undefined && point.lc_decimals !== null && !isNaN(parseInt(point.lc_decimals, 10))) {
+      decimalPlaces = parseInt(point.lc_decimals, 10);
+    } else if (point.least_count_uuc || point.least_count) {
+      const lcVal = point.least_count_uuc || point.least_count;
+      if (String(lcVal).includes('.')) {
+        decimalPlaces = getDecimalsFromStr(lcVal);
+      }
+    }
+  } else {
+    const lcStr = String(instrument?.leastcount || '').trim();
+    if (lcStr && lcStr !== 'NA' && !lcStr.includes('/')) {
+      const parsedLc = parseFloat(lcStr);
+      if (!isNaN(parsedLc) && lcStr.includes('.')) {
+        decimalPlaces = getDecimalsFromStr(lcStr);
+      }
+    }
+  }
+
+  // Also check max decimal places in entered readings or nominal so precision is never lost
+  const allInputs = [...(rowData || [])];
+  allInputs.forEach((item) => {
+    if (item !== undefined && item !== null && String(item).trim() !== '' && !isNaN(parseFloat(item))) {
+      decimalPlaces = Math.max(decimalPlaces, getDecimalsFromStr(item));
+    }
+  });
 
   if (rowIndex < weighingCount) {
     const rawReadings = (rowData.slice(2, 5) || [])

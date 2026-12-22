@@ -99,6 +99,12 @@ export function Toolbar({
               >
                 + Advance Payment Received
               </Link>
+              <Link
+                to="/dashboards/accounts/payment-list/create?onaccount=Yes"
+                className="inline-flex h-9 items-center justify-center rounded-md bg-amber-600 px-4 text-sm font-medium text-white transition hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+              >
+                + On Account Payment Received
+              </Link>
             </>
           )}
         </div>

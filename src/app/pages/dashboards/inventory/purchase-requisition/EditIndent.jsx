@@ -1,9 +1,9 @@
 // Import Dependencies
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 import { toast } from "sonner";
-import { Edit3, ArrowLeft, Info, Package, User, Calendar, Tag } from "lucide-react";
+import { Edit3, ArrowLeft, Info, Package, User, Calendar, Tag, Search, Plus, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 
 // Local Imports
@@ -22,6 +22,10 @@ export default function EditIndent() {
   const [masterData, setMasterData] = useState({ priority: [], indent_type: [] });
   const [indentData, setIndentData] = useState(null);
   const [items, setItems] = useState([]);
+  // 05-Dec-2026 (Hemant): new items added while editing a pending indent (saved with the same update call)
+  const [newItems, setNewItems] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
 
   // Fetch Master Data and Indent Details
   useEffect(() => {
@@ -47,6 +51,11 @@ export default function EditIndent() {
 
         if (indentRes.data.status) {
           const { indent_details, requirement_items } = indentRes.data.data;
+          if (Number(indent_details?.status) !== 1) {
+            toast.error("This indent is already approved / closed and can no longer be edited");
+            navigate("/dashboards/inventory/purchase-requisition");
+            return;
+          }
           setIndentData(indent_details);
           setItems(requirement_items || []);
         } else {
@@ -72,6 +81,44 @@ export default function EditIndent() {
     });
   };
 
+  const handleSearch = useCallback(async (term) => {
+    setSearchTerm(term);
+    if (term.length < 3) {
+      setSearchResults([]);
+      return;
+    }
+    try {
+      const response = await axios.get(`/inventory/search-item-for-indent?search=${encodeURIComponent(term)}`);
+      if (response.data.status) setSearchResults(response.data.data || []);
+    } catch (error) {
+      console.error("Search error:", error);
+    }
+  }, []);
+
+  const handleAddNewItem = (item) => {
+    const inIndent = items.some((i) => Number(i.subcategory_id) === Number(item.id));
+    const inNew = newItems.some((i) => Number(i.subcategory_id) === Number(item.id));
+    if (inIndent || inNew) {
+      toast.error(inIndent ? "Item already in this indent - change its quantity instead" : "Item Already Added");
+      return;
+    }
+    setNewItems((prev) => [...prev, { subcategory_id: item.id, name: item.name, unit: item.unit_name || "", specification: "", quantity: 1, remark: "" }]);
+    setSearchTerm("");
+    setSearchResults([]);
+  };
+
+  const handleNewItemChange = (index, field, value) => {
+    setNewItems((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
+
+  const handleRemoveNewItem = (index) => {
+    setNewItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleIndentChange = (field, value) => {
     setIndentData(prev => ({ ...prev, [field]: value }));
   };
@@ -79,6 +126,10 @@ export default function EditIndent() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    if (newItems.some((i) => !(Number(i.quantity) >= 1))) {
+      toast.error("Enter a quantity of at least 1 for every new item");
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -90,7 +141,13 @@ export default function EditIndent() {
         id_req: items.map(item => item.id),
         specification: items.map(item => item.specification),
         quantity: items.map(item => item.quantity),
-        remark: items.map(item => item.remark)
+        remark: items.map(item => item.remark),
+        ...(newItems.length > 0 && {
+          new_subcategory_id: newItems.map((i) => i.subcategory_id),
+          new_specification: newItems.map((i) => i.specification),
+          new_quantity: newItems.map((i) => i.quantity),
+          new_remark: newItems.map((i) => i.remark),
+        }),
       };
 
       const response = await axios.post("/inventory/update-indent", payload);
@@ -104,7 +161,9 @@ export default function EditIndent() {
       }
     } catch (error) {
       console.error("Error updating indent:", error);
-      toast.error("Something went wrong while updating indent");
+      // 05-Dec-2026: show the server's reason (validation / pending-only / owner-only) instead of a generic message
+      const serverMsg = error?.response?.data?.message;
+      toast.error(serverMsg || "Something went wrong while updating indent");
     } finally {
       setSubmitting(false);
     }
@@ -222,8 +281,39 @@ export default function EditIndent() {
                     <Package className="w-5 h-5 text-orange-500" /> Product Details
                   </h3>
                   <div className="text-xs font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full">
-                    {items.length} Items Total
+                    {items.length + newItems.length} Items Total
                   </div>
+                </div>
+
+                {/* Add new item (same search as Add Requisition) */}
+                <div className="space-y-1.5 relative px-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                    <Plus className="w-3 h-3" /> Add New Item
+                  </label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => handleSearch(e.target.value)}
+                      className="w-full h-11 rounded-xl border border-slate-200 pl-10 pr-3 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 outline-none focus:ring-2 focus:ring-orange-500/20"
+                      placeholder="Search by material or service name (min 3 letters)..."
+                    />
+                  </div>
+                  {searchResults.length > 0 && (
+                    <div className="absolute z-50 left-2 right-2 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                      {searchResults.map((item, index) => (
+                        <div
+                          key={index}
+                          onClick={() => handleAddNewItem(item)}
+                          className="px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer border-b last:border-0 flex justify-between items-center"
+                        >
+                          <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{item.name}</span>
+                          <Plus className="w-4 h-4 text-orange-500" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
@@ -235,6 +325,7 @@ export default function EditIndent() {
                         <th className="px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Specification</th>
                         <th className="px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest w-32">Quantity</th>
                         <th className="px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[200px]">Remark</th>
+                        <th className="px-4 py-4 w-12"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -270,6 +361,46 @@ export default function EditIndent() {
                               placeholder="Internal notes..."
                               className="h-10 text-sm font-medium border-slate-200"
                             />
+                          </td>
+                          <td className="px-4 py-4"></td>
+                        </tr>
+                      ))}
+                      {newItems.map((item, index) => (
+                        <tr key={`new-${item.subcategory_id}`} className="bg-green-50/60 dark:bg-green-900/10">
+                          <td className="px-6 py-4 text-sm font-bold text-slate-400">{items.length + index + 1}</td>
+                          <td className="px-4 py-4">
+                            <div className="font-bold text-slate-800 dark:text-slate-200">{item.name}</div>
+                            <div className="text-[10px] font-bold uppercase text-green-600">New item{item.unit ? ` · ${item.unit}` : ""}</div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <Input
+                              value={item.specification}
+                              onChange={(e) => handleNewItemChange(index, "specification", e.target.value)}
+                              placeholder="e.g. Size, Grade..."
+                              className="h-10 text-sm font-medium border-slate-200"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
+                            <Input
+                              type="number"
+                              value={item.quantity}
+                              onChange={(e) => handleNewItemChange(index, "quantity", e.target.value)}
+                              className="h-10 text-center font-black text-orange-600 border-orange-200"
+                              min="1"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
+                            <Input
+                              value={item.remark}
+                              onChange={(e) => handleNewItemChange(index, "remark", e.target.value)}
+                              placeholder="Internal notes..."
+                              className="h-10 text-sm font-medium border-slate-200"
+                            />
+                          </td>
+                          <td className="px-4 py-4 text-center">
+                            <button type="button" onClick={() => handleRemoveNewItem(index)} className="text-red-400 hover:text-red-600 p-1.5" title="Remove this new item">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </td>
                         </tr>
                       ))}

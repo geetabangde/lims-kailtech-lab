@@ -96,6 +96,7 @@ const DASHBOARD_PERMISSION_RULES = {
   "/dashboards/action-items/assign-chemist": [6],
   "/dashboards/action-items/perform-testing": [7],
   "/dashboards/action-items/view-draft-report": [179],
+  "/dashboards/action-items/review-amendment-report": [503],
   "/dashboards/action-items/review-by-hod": [180],
   "/dashboards/action-items/review-by-qa": [181],
   "/dashboards/action-items/generate-ulr": [137],
@@ -104,6 +105,7 @@ const DASHBOARD_PERMISSION_RULES = {
   "/dashboards/action-items/signed-reports": [137],
   "/dashboards/approvals": [392, 393, 403],
   "/dashboards/approvals/priority-approval": [392],
+  "/dashboards/approvals/rate-approval": [502],
   "/dashboards/approvals/payment-approval-testing": [392],
   "/dashboards/approvals/payment-approval-calibration": [392],
   "/dashboards/approvals/payment-hold-notification-1": [403],
@@ -952,6 +954,13 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             transKey: "nav.dashboards.view-draft-report",
           },
           {
+            id: "dashboards.review-amendment-report",
+            type: NAV_TYPE_ITEM,
+            path: path(ROOT_DASHBOARDS, "/action-items/review-amendment-report"),
+            title: "Review Amendment Report",
+            transKey: "nav.dashboards.review-amendment-report",
+          },
+          {
             id: "dashboards.review-by-hod",
             type: NAV_TYPE_ITEM,
             path: path(ROOT_DASHBOARDS, "/action-items/review-by-hod"),
@@ -1009,6 +1018,13 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             path: path(ROOT_DASHBOARDS, "/approvals/priority-approval"),
             title: "Priority Approval",
             transKey: "nav.dashboards.priority-approval",
+          },
+          {
+            id: "dashboards.rate-approval",
+            type: NAV_TYPE_ITEM,
+            path: path(ROOT_DASHBOARDS, "/approvals/rate-approval"),
+            title: "Rate Approval",
+            transKey: "nav.dashboards.rate-approval",
           },
           {
             id: "dashboards.payment-approval-testing",
@@ -1156,6 +1172,7 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             type: NAV_TYPE_ITEM,
             path: path(ROOT_DASHBOARDS, "/sales/calibration-quotations"),
             title: "Calibration Quotations",
+            disabled: true, // 07-Dec-2026 (management): greyed out in the sidebar while the lab decides if direct quotations are needed
             transKey: "Calibration Quotations",
           },
           {
@@ -1163,6 +1180,7 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             type: NAV_TYPE_ITEM,
             path: path(ROOT_DASHBOARDS, "/sales/testing-quotations"),
             title: "Testing Quotations",
+            disabled: true, // 07-Dec-2026 (management): greyed out in the sidebar while the lab decides if direct quotations are needed
             transKey: "nav.dashboards.testing-quotations",
           },
           {
@@ -1827,6 +1845,13 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             transKey: "nav.dashboards.payment-list",
           },
           {
+            id: "dashboards.debtor-balances",
+            type: NAV_TYPE_ITEM,
+            path: path(ROOT_DASHBOARDS, "/accounts/debtor-balances"),
+            title: "Debtors Balances",
+            transKey: "nav.dashboards.debtor-balances",
+          },
+          {
             id: "dashboards.payment-list-party-wise",
             type: NAV_TYPE_ITEM,
             path: path(ROOT_DASHBOARDS, "/accounts/payment-list-party-wise"),
@@ -2196,13 +2221,26 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
     ],
   };
 
-  // Dashboard Management 2026-12-03: chemists / engineers (staff layout) do not see MIS
-  const hideMis = localStorage.getItem("dashboardLayout") === "staff";
+  // Dashboard Management 2026-12-03: chemists / engineers (staff layout) do not see MIS.
+  // 05-Dec-2026: "MIS - Sample Flow" is shown only to management (Ruby 31, Sushil 41, Shantanu 113) for now;
+  // hidden from the sidebar for everyone else (page and data unchanged, decision on removal pending).
+  const MIS_SIDEBAR_IDS = [31, 41, 113];
+  const hideMis = localStorage.getItem("dashboardLayout") === "staff"
+    || !MIS_SIDEBAR_IDS.includes(Number(localStorage.getItem("userId") || 0));
+  // 18-Dec-2026: Accounts > Debtors Balances is shown only to Ruby (31), Anish (33) and Sushil (41)
+  const DEBTOR_BALANCE_IDS = [31, 33, 41];
+  const hideDebtorBalances = !DEBTOR_BALANCE_IDS.includes(Number(localStorage.getItem("userId") || 0));
+  const pruneDebtorBalances = (items) =>
+    items
+      .filter((i) => !(hideDebtorBalances && i.id === "dashboards.debtor-balances"))
+      .map((i) => (Array.isArray(i.childs) ? { ...i, childs: pruneDebtorBalances(i.childs) } : i));
   return {
     ...dashboardsConfig,
     childs: filterDashboardItemsByPermissions(
-      dashboardsConfig.childs.filter(
-        (c) => !(hideMis && c.id === "dashboards.mis"),
+      pruneDebtorBalances(
+        dashboardsConfig.childs.filter(
+          (c) => !(hideMis && c.id === "dashboards.mis"),
+        ),
       ),
       permissions,
     ),

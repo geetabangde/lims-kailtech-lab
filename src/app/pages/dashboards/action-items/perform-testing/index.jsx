@@ -29,6 +29,7 @@ import { PaginationSection } from "components/shared/table/PaginationSection";
 import { SelectedRowsActions } from "./SelectedRowsActions";
 import { useThemeContext } from "app/contexts/theme/context";
 import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
+import { useDashboardFilter, DashboardFilterBanner } from "../dashboardFilter";
 
 // ----------------------------------------------------------------------
 
@@ -65,10 +66,11 @@ function PerformTestRowActions({ row }) {
 const performTestColumns = [
   columnHelper.accessor("id", {
     id: "id",
-    header: "ID",
+    header: "Sr No",
+    // 15-Dec-2026: simple serial number shown; sorting still uses the internal id (newest first)
     cell: (info) => (
       <span className="text-[11px] text-gray-800 dark:text-dark-100">
-        {info.getValue()}
+        {info.row.index + 1}
       </span>
     ),
   }),
@@ -86,15 +88,11 @@ const performTestColumns = [
     header: "LRN",
     cell: (info) => info.getValue() ?? "—",
   }),
-  columnHelper.accessor("brand", {
-    // PHP: trfProducts.brand
-    id: "brand",
-    header: "Brand/Source",
-    cell: (info) => (
-      <span className="block max-w-[150px] whitespace-normal leading-tight text-[11px] text-gray-800 dark:text-dark-100">
-        {info.getValue() || "-"}
-      </span>
-    ),
+  columnHelper.accessor("assign_date", {
+    // 16-Dec-2026: when the chemist was assigned (first test allotment date)
+    id: "assign_date",
+    header: "Assign Date",
+    cell: (info) => info.getValue() ?? "—",
   }),
   columnHelper.accessor((row) => `${row.grade ?? "NA"}/${row.size ?? "NA"}`, {
     // PHP: grades.name + "/" + sizes.name
@@ -235,6 +233,7 @@ export default function PerformTest() {
   // ── Fetch list — GET /actionitem/get-perform-testing ─────────────────────
   // PHP: performmytestsData.php → filters by employeeid + status=24 or status=0
   //      + trfProducts.status != 99
+  const dashFilter = useDashboardFilter();
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
@@ -245,7 +244,10 @@ export default function PerformTest() {
       if (department) params.department = department;
       if (globalFilter) params.search = globalFilter;
 
-      const res = await axios.get("/actionitem/get-perform-testing", { params });
+      // 15-Dec-2026: opened from the Department Dashboard (?dept=...) -> the department / chemist list; otherwise unchanged (own tests)
+      const res = dashFilter.dept
+        ? await axios.get("/dashboard/hod/perform-testing", { params: { dept: dashFilter.dept, chemist: dashFilter.chemist || undefined, status: dashFilter.status || undefined } })
+        : await axios.get("/actionitem/get-perform-testing", { params });
       const d = res.data?.data ?? res.data?.Data ?? res.data ?? [];
       setProducts(Array.isArray(d) ? d : []);
     } catch (err) {
@@ -255,7 +257,7 @@ export default function PerformTest() {
       setLoading(false);
       setFirstLoad(false);
     }
-  }, [startDate, endDate, department, globalFilter]);
+  }, [startDate, endDate, department, globalFilter, dashFilter]);
 
   useEffect(() => {
     fetchProducts();
@@ -367,6 +369,7 @@ export default function PerformTest() {
           )}
         >
           <Toolbar table={table} />
+          <DashboardFilterBanner filter={dashFilter} />
 
           <div
             className={clsx(

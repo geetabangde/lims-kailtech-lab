@@ -102,7 +102,9 @@ export function RowActions({ row, table }) {
           },
         ]
       : []),
-    ...(permissions.includes(201)
+    // 07-Dec-2026: hidden once any item is certificate-reviewed or beyond (status 4 / 5 / 11), as in the old app.
+    // reviewed_items comes from the list API; if it is missing the button shows as before.
+    ...(permissions.includes(201) && !(Number(row.original.reviewed_items) > 0)
       ? [
           {
             label: "Edit CRF Entry Detail",

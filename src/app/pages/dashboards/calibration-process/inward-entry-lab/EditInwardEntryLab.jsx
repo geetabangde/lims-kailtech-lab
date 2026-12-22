@@ -433,11 +433,15 @@ export default function EditInwardEntry() {
       fetchQuotations(option.value);
     }
 
+    // 07-Dec-2026: a changed Report / Billing customer must not keep the previous customer's address
+    // (inward 5435 printed another customer's address on its certificates)
     if (name === "reportname" && option?.value) {
+      if (String(option.value) !== String(formData.reportname)) setFormData((prev) => ({ ...prev, reportaddress: "" }));
       fetchCustomerAddresses(option.value, "report");
     }
 
     if (name === "billingname" && option?.value) {
+      if (String(option.value) !== String(formData.billingname)) setFormData((prev) => ({ ...prev, billingaddress: "" }));
       fetchCustomerAddresses(option.value, "billing");
     }
 

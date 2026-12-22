@@ -495,7 +495,7 @@ export function TaskStatistics({ data }) {
       colorClass: "bg-amber-500",
       icon: BriefcaseIcon,
       items: [
-        { label: "Calibration Invoice Pending For Approval", value: cal.calibration_invoice_pending?.items ?? 0, href: "/dashboards/accounts/calibration-invoice-approval", unit: "Items" },
+        { label: "Calibration Invoice Pending For Approval", value: cal.calibration_invoice_pending?.items ?? 0, href: "/dashboards/accounts/calibration-invoice-list?pending=1", unit: "Items" }, // 07-Dec-2026: was calibration-invoice-approval (404); list opens filtered to the card's records
       ]
     },
     {
@@ -503,7 +503,7 @@ export function TaskStatistics({ data }) {
       colorClass: "bg-emerald-500",
       icon: BriefcaseIcon,
       items: [
-        { label: "Testing Invoice Pending", value: cal.testing_invoice_pending?.items ?? 0, href: "/dashboards/notifications?category=Approve+Testing+Invoice", unit: "Items" },
+        { label: "Testing Invoice Pending", value: cal.testing_invoice_pending?.items ?? 0, href: "/dashboards/accounts/testing-invoices?pending=1", unit: "Items" }, // 07-Dec-2026: was notifications (5,064 stale rows)
       ]
     },
     {
@@ -511,7 +511,7 @@ export function TaskStatistics({ data }) {
       colorClass: "bg-indigo-500",
       icon: DocumentCheckIcon,
       items: [
-        { label: "Pending Lrn Cancel Request", value: cal.lrn_cancel_request?.items ?? 0, href: "/dashboards/notifications?category=Pending+Lrn+Cancel+Request", unit: "Items" },
+        { label: "Pending Lrn Cancel Request", value: cal.lrn_cancel_request?.items ?? 0, href: "/dashboards/calibration-operations/lrn-cancel-requests?pending=1", unit: "Items" }, // 07-Dec-2026: was notifications (category matched nothing)
       ]
     },
     {
@@ -519,7 +519,7 @@ export function TaskStatistics({ data }) {
       colorClass: "bg-red-500",
       icon: PencilSquareIcon,
       items: [
-        { label: "Revision Request", value: cal.revision_request?.items ?? 0, href: "/dashboards/notifications?category=Revision+Request", unit: "Items" },
+        { label: "Revision Request", value: cal.revision_request?.items ?? 0, href: "/dashboards/calibration-operations/revision-requests?pending=1", unit: "Items" }, // 07-Dec-2026: was notifications (140 stale rows)
       ]
     },
     {

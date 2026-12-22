@@ -63,3 +63,11 @@
 [data-layout="sideblock"].is-sidebar-open .sidebar-panel {
   @apply visible translate-x-0 ease-out;
 }
+
+/* Full width when sidebar is collapsed (screen only; print/PDF and .keep-max-w previews stay capped) */
+@media screen {
+  [data-layout="sideblock"]:not(.is-sidebar-open) main.main-content .max-w-7xl:not(.keep-max-w),
+  [data-layout="main-layout"]:not(.is-sidebar-open) main.main-content .max-w-7xl:not(.keep-max-w) {
+    max-width: 100%;
+  }
+}

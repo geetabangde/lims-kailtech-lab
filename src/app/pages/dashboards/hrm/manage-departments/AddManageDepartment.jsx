@@ -106,11 +106,10 @@ export default function AddManageBranch() {
     setLoading(true);
 
     try {
-      const form = new FormData();
-      form.append("name", formData.name);
-      form.append("description", formData.description);
-
-      await axios.post("/hrm/add-department", form); // token attached via interceptor
+      await axios.post("/hrm/add-department", {
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+      }); // token attached via interceptor
 
       toast.success("Manage Department created successfully ✅", {
         duration: 1000,
@@ -119,8 +118,8 @@ export default function AddManageBranch() {
 
       navigate("/dashboards/hrm/manage-departments");
     } catch (err) {
-      console.error("Error creating mode:", err);
-      toast.error(err?.response?.data?.message || "Failed to create mode ❌");
+      console.error("Error creating department:", err);
+      toast.error(err?.message || err?.response?.data?.message || "Failed to create department ❌");
     } finally {
       setLoading(false);
     }

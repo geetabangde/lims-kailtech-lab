@@ -37,6 +37,9 @@ import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
 
 const isSafari = getUserAgentBrowser() === "Safari";
 
+// Logins whose list opens on the current month (requested 2026-12-16)
+const MONTH_DEFAULT_USER_IDS = [34, 54];
+
 // PHP: if(!in_array(179, $permissions)) → redirect
 function usePermissions() {
   return localStorage.getItem("userPermissions")?.split(",").map(Number) || [];
@@ -50,7 +53,15 @@ export default function DraftReports() {
   const [loading, setLoading] = useState(true);
 
   // Date filters — PHP: startdate, enddate
-  const [startDate, setStartDate] = useState("");
+  // Default = current month only (1st of this month); user can change the range
+  // or press Clear to see everything. Local date parts, not toISOString (UTC shift).
+  // Scoped to Dharmendra (34) and Praveen (54) only; every other login keeps the
+  // original behaviour (no date filter on first load).
+  const [startDate, setStartDate] = useState(() => {
+    if (!MONTH_DEFAULT_USER_IDS.includes(Number(localStorage.getItem("userId") || 0))) return "";
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  });
   const [endDate, setEndDate] = useState("");
 
   // ── Fetch table data ────────────────────────────────────────────────────

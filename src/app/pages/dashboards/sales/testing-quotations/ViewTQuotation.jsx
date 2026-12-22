@@ -32,6 +32,7 @@ export default function ViewTQuotation() {
     const [items, setItems] = useState([]);
     const [customerInfo, setCustomerInfo] = useState(null);
     const [contactPerson, setContactPerson] = useState(null);
+    const [enquiryContact, setEnquiryContact] = useState(null); // 05-Dec-2026: fallback when the quotation has no contact person
     const [qContacts, setQContacts] = useState([]); // quotation-only contact persons (empty = old single contact)
     useEffect(() => {
       let on = true;
@@ -67,6 +68,7 @@ export default function ViewTQuotation() {
                 setItems(qItems);
                 setCustomerInfo(data.customer || null);
                 setContactPerson(data.contact || null);
+                setEnquiryContact(data.enquiry_contact || null);
                 setStatutoryDetails(data.statutory || []);
                 setAddressInfo(data.address || null);
                 setDigitalSignature(data.digital_signature || null);
@@ -188,34 +190,49 @@ export default function ViewTQuotation() {
                         </div>
 
                         {/* Attention & Enquiry Section */}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", border: border, borderTop: "none", marginBottom: 30 }}>
+                        {/* 07-Dec-2026 (Manish): Kind Attn and Contact Details wider, Enquiry No narrow; designation and Mobile/ Email on their own line */}
+                        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1.4fr 0.6fr", border: border, borderTop: "none", marginBottom: 30 }}>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Kind Attn:</div>
-                                <div style={{ fontWeight: "600" }}>{qContacts.length ? qContacts.map((c, i) => <div key={i}>{c.name}{c.designation ? `, ${c.designation}` : ""}</div>) : ((!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.contactpersonname : (contactPerson?.name || quote.contactpersonname))}</div>
+                                {qContacts.length ? qContacts.map((c, i) => (
+                                    <div key={i} style={{ marginBottom: 2 }}>
+                                        <div style={{ fontWeight: "600" }}>{c.name}</div>
+                                        {c.designation ? <div style={{ fontSize: 13 }}>{c.designation}</div> : null}
+                                    </div>
+                                )) : (() => {
+                                    const isNew = !quote.customer || String(quote.customer) === "0" || quote.customer === "new";
+                                    const name = isNew ? quote.contactpersonname : (contactPerson?.name || quote.contactpersonname || enquiryContact?.name);
+                                    const desig = isNew ? quote.concernpersondesignation
+                                        : (contactPerson?.name ? contactPerson?.designation : (quote.contactpersonname ? quote.concernpersondesignation : enquiryContact?.designation));
+                                    return (
+                                        <>
+                                            <div style={{ fontWeight: "600" }}>{name}</div>
+                                            {desig ? <div style={{ fontSize: 13 }}>{desig}</div> : null}
+                                        </>
+                                    );
+                                })()}
                             </div>
                             <div style={{ padding: 10, borderRight: border }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Contact Details:</div>
                                 {qContacts.length ? (
                                   qContacts.map((c, i) => (
-                                    <div key={i} style={{ fontSize: 13 }}>
-                                      {c.name}: {c.mobile || "-"}
-                                      {c.email ? ` / ${c.email}` : ""}
+                                    <div key={i} style={{ fontSize: 13, marginBottom: 2 }}>
+                                      {qContacts.length > 1 ? <div>{c.name}</div> : null}
+                                      <div>Mobile/ Email: {c.mobile || "-"} / {c.email || "-"}</div>
                                     </div>
                                   ))
                                 ) : (
-                                  <>
-                                <div style={{ fontSize: 13 }}>Mobile: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonmobile : (cleanMobile(contactPerson?.mobile) || cleanMobile(quote.concernpersonmobile) || cleanMobile(customerInfo?.mobile))}</div>
-                                <div style={{ fontSize: 13 }}>Email: {(!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonemail : (contactPerson?.email || quote.concernpersonemail || customerInfo?.email)}</div>
-                                  </>
+                                <div style={{ fontSize: 13 }}>
+                                    Mobile/ Email: {((!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonmobile : (cleanMobile(contactPerson?.mobile) || cleanMobile(quote.concernpersonmobile) || cleanMobile(enquiryContact?.mobile) || cleanMobile(customerInfo?.mobile))) || "-"}
+                                    {" / "}
+                                    {((!quote.customer || String(quote.customer) === "0" || quote.customer === "new") ? quote.concernpersonemail : (contactPerson?.email || quote.concernpersonemail || enquiryContact?.email || customerInfo?.email)) || "-"}
+                                </div>
                                 )}
                             </div>
-                            <div style={{ padding: 10, borderRight: border }}>
+                            {/* 05-Dec-2026 (Manish): the separate Date box repeated the quotation date - removed (quotation date stays at the top) */}
+                            <div style={{ padding: 10 }}>
                                 <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Enquiry No:</div>
                                 <div>{quote.enquiry || "N/A"}</div>
-                            </div>
-                            <div style={{ padding: 10 }}>
-                                <div style={{ fontSize: 13, color: "#666", marginBottom: 2 }}>Date:</div>
-                                <div>{dayjs(quote.added_on).format("DD.MM.YYYY")}</div>
                             </div>
                         </div>
 

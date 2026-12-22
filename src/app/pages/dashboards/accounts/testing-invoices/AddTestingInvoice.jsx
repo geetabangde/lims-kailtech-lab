@@ -16,13 +16,14 @@
 //   GET /accounts/get-testing-brnnumber?inwardid[]=
 //   POST /accounts/create-testing-invoice
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import Select from "react-select";
 import axios from "utils/axios";
 import { toast } from "sonner";
 import { Page } from "components/shared/Page";
 import { Card } from "components/ui";
+import { BisParameterPicker } from "./BisParameterPicker";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PHP: sumamount() exact port from generateInvoiceTesting.php
@@ -394,6 +395,11 @@ export default function AddTestingInvoice() {
   const [customers, setCustomers] = useState([]);
   const [customerid, setCustomerid] = useState("");
   const [potype, setPotype] = useState("Normal");
+  // BIS Phase B (10-Dec-2026): "BIS - bill parameter-wise" switch, only with Bill Type Normal. The invoice is saved as Normal
+  // (unchanged create); afterwards /accounts/bis/apply turns the bill lines of the kept parameters into one line each.
+  const [bis, setBis] = useState(false);
+  const [bisData, setBisData] = useState({});
+  const [bisSel, setBisSel] = useState({});
   const [ponumbers, setPonumbers] = useState([]);
   const [selectedPo, setSelectedPo] = useState("");
   const [inwardOptions, setInwardOptions] = useState([]);
@@ -603,6 +609,7 @@ export default function AddTestingInvoice() {
             hasMeter: (item.name ?? "").trim() === "Soil Analysis",
             meter: item.meter ?? 1,
             rate: item.invoicerate ?? item.total ?? item.rate ?? 0,
+            _origRate: item.invoicerate ?? item.total ?? item.rate ?? 0,
           }),
         );
 
@@ -661,12 +668,73 @@ export default function AddTestingInvoice() {
 
   // ── 5. PHP: insertTestingInvoice.php ──────────────────────────────────────
   // POST /accounts/create-testing-invoice
+  // BIS: load each sample's package parameters + prices when the switch is on
+  useEffect(() => {
+    if (!bis || potype !== "Normal" || !items.length) return;
+    const initMissing = (dataMap) => {
+      const newSel = {};
+      const newRates = {};
+      items.forEach((it) => {
+        const info = dataMap[it.id];
+        if (info?.bill_items?.length && !bisSel[it.id]) {
+          newSel[it.id] = { mode: "items", keep: {}, keepItems: Object.fromEntries(info.bill_items.map((b) => [b.id, true])) };
+          const sum = info.bill_items.reduce((a, b) => a + (b.price || 0), 0);
+          newRates[it._key] = String(Math.round(sum * 100) / 100);
+        }
+      });
+      if (Object.keys(newSel).length) {
+        setBisSel((o) => ({ ...o, ...newSel }));
+        setItems((prev) => prev.map((it) => (newRates[it._key] !== undefined ? { ...it, rate: newRates[it._key] } : it)));
+      }
+    };
+    const missing = items.map((i) => Number(i.id)).filter((id) => id && !bisData[id]);
+    if (!missing.length) {
+      initMissing(bisData);
+      return;
+    }
+    const q = missing.map((id) => `items[]=${id}`).join("&");
+    axios
+      .get(`/accounts/bis/item-parameters?${q}`)
+      .then((r) => {
+        const merged = { ...bisData, ...(r.data?.data || {}) };
+        setBisData(merged);
+        initMissing(merged);
+      })
+      .catch(() => toast.error("Could not load the parameter prices"));
+  }, [bis, potype, items, bisData, bisSel]);
+
+  const setBisFor = (item, sel) => {
+    setBisSel((o) => ({ ...o, [item.id]: sel }));
+    const info = bisData[item.id];
+    const rate =
+      sel.mode === "params" && info
+        ? info.parameters.filter((p) => sel.keep[p.parameter_id]).reduce((a, p) => a + (p.rate || 0), 0)
+        : sel.mode === "items" && info
+          ? (info.bill_items || []).filter((b) => sel.keepItems?.[b.id]).reduce((a, b) => a + (b.price || 0), 0)
+          : item._origRate;
+    setItems((prev) => prev.map((it) => (it._key === item._key ? { ...it, rate: String(Math.round(rate * 100) / 100) } : it)));
+  };
+
+  const bisParamItems = () =>
+    bis && potype === "Normal"
+      ? items
+          .map((i) => ({ item: Number(i.id), sel: bisSel[i.id] }))
+          .filter((x) => x.sel?.mode === "params" || x.sel?.mode === "items")
+          .map((x) =>
+            x.sel.mode === "items"
+              ? { item: x.item, parameters: [], bill_items: Object.keys(x.sel.keepItems || {}).filter((k) => x.sel.keepItems[k]).map(Number) }
+              : { item: x.item, parameters: Object.keys(x.sel.keep).filter((k) => x.sel.keep[k]).map(Number) },
+          )
+      : [];
+
   const handleSubmit = async () => {
     if (!customerid) return toast.error("Please select a customer");
     if (!selectedPo) return toast.error("Please select a PO Number");
     if (!selectedInwards.length)
       return toast.error("Please select at least one Inward Entry");
     if (!items.length) return toast.error("No items found");
+    const bisItems = bisParamItems();
+    if (bisItems.some((b) => !b.parameters.length && !(b.bill_items || []).length)) return toast.error("BIS: keep at least one parameter / bill item for each parameter-wise sample");
 
     setSaving(true);
     try {
@@ -726,6 +794,16 @@ export default function AddTestingInvoice() {
 
       if (ok) {
         toast.success(res.data.message ?? "Invoice added successfully ✅");
+        const newId = res.data.invoice_id ?? res.data.data?.invoice_id;
+        if (bisItems.length && newId) {
+          try {
+            const r2 = await axios.post("/accounts/bis/apply", { invoiceid: Number(newId), items: bisItems });
+            if (r2.data?.status) toast.success("BIS parameter-wise lines added to the bill");
+            else toast.error(`Bill saved as a normal invoice: ${r2.data?.message || "parameter-wise lines not applied"}`);
+          } catch (e2) {
+            toast.error(`Bill saved as a normal invoice: ${e2?.response?.data?.message || "parameter-wise lines not applied"}`);
+          }
+        }
         navigate("/dashboards/accounts/testing-invoices");
       } else {
         toast.error(res.data.message ?? "Failed to add invoice");
@@ -776,12 +854,18 @@ export default function AddTestingInvoice() {
               <label className={labelCls}>Bill Type</label>
               <select
                 value={potype}
-                onChange={(e) => setPotype(e.target.value)}
+                onChange={(e) => { setPotype(e.target.value); setBis(false); setBisSel({}); }}
                 className={selectCls}
               >
                 <option value="Normal">Normal</option>
                 <option value="Fix Cost">Fix Cost</option>
               </select>
+              {potype === "Normal" && (
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm font-medium text-indigo-700 dark:text-indigo-300">
+                  <input type="checkbox" checked={bis} onChange={(e) => { setBis(e.target.checked); if (!e.target.checked) { setBisSel({}); setItems((prev) => prev.map((it) => ({ ...it, rate: it._origRate }))); } }} />
+                  BIS - bill parameter-wise
+                </label>
+              )}
             </div>
 
             <div>
@@ -930,13 +1014,15 @@ export default function AddTestingInvoice() {
                     </tr>
                   </thead>
                   <tbody className="dark:divide-dark-600 divide-y divide-gray-100">
-                    {items.map((item, idx) => (
+                    {items.map((item, idx) => {
+                      const isBisItem = bis && potype === "Normal" && (bisData[item.id]?.bill_items?.length ?? 0) > 0;
+                      return (
+                      <Fragment key={item._key}>
                       <tr
-                        key={item._key}
                         className="dark:hover:bg-dark-700 itemrow hover:bg-gray-50"
                       >
                         <td className="dark:text-dark-400 px-3 py-2 text-center text-xs text-gray-400">
-                          {idx + 1}
+                          {isBisItem ? "" : idx + 1}
                         </td>
 
                         <td className="px-3 py-2">
@@ -979,37 +1065,67 @@ export default function AddTestingInvoice() {
 
                         {potype === "Normal" && (
                           <td className="px-3 py-2">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={item.rate}
-                              onChange={(e) =>
-                                setItems((prev) =>
-                                  prev.map((it) =>
-                                    it._key === item._key
-                                      ? { ...it, rate: e.target.value }
-                                      : it,
-                                  ),
-                                )
-                              }
-                              className="dark:bg-dark-900 dark:border-dark-500 dark:text-dark-100 rate w-24 rounded border border-gray-300 px-2 py-1 text-sm"
-                            />
+                            {!isBisItem && (
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={item.rate}
+                                onChange={(e) =>
+                                  setItems((prev) =>
+                                    prev.map((it) =>
+                                      it._key === item._key
+                                        ? { ...it, rate: e.target.value }
+                                        : it,
+                                    ),
+                                  )
+                                }
+                                className="dark:bg-dark-900 dark:border-dark-500 dark:text-dark-100 rate w-24 rounded border border-gray-300 px-2 py-1 text-sm"
+                              />
+                            )}
                           </td>
                         )}
 
                         <td className="px-3 py-2">
-                          <button
-                            onClick={() =>
-                              handleRemoveItem(item._key, item.brnno)
-                            }
-                            className="rounded bg-red-500 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-600"
-                          >
-                            X
-                          </button>
+                          {!isBisItem ? (
+                            <button
+                              onClick={() =>
+                                handleRemoveItem(item._key, item.brnno)
+                              }
+                              className="rounded bg-red-500 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-600"
+                            >
+                              X
+                            </button>
+                          ) : (
+                            (bisData[item.id]?.bill_items || []).some((b) => bisSel[item.id]?.keepItems && !bisSel[item.id].keepItems[b.id]) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBisFor(item, {
+                                    mode: "items",
+                                    keep: {},
+                                    keepItems: Object.fromEntries((bisData[item.id]?.bill_items || []).map((b) => [b.id, true])),
+                                  })
+                                }
+                                className="text-xs font-medium text-blue-600 hover:underline"
+                              >
+                                Reset
+                              </button>
+                            )
+                          )}
                         </td>
                       </tr>
-                    ))}
+                      {bis && potype === "Normal" && (
+                        <BisParameterPicker
+                          info={bisData[item.id]}
+                          sel={bisSel[item.id]}
+                          onChange={(sel) => setBisFor(item, sel)}
+                          hasMeterGlobal={hasMeterGlobal}
+                        />
+                      )}
+                      </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -10,7 +10,8 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect, useCallback, Fragment } from "react";
+import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { useDashboardFilter, DashboardFilterBanner } from "../dashboardFilter";
 import axios from "utils/axios";
 import Select from "react-select";
 
@@ -161,8 +162,10 @@ export default function PendingUploadReports() {
     }
   }, [setColumnVisibility, permissions]);
 
+  const dashFilter = useDashboardFilter();
+  const shownProducts = useMemo(() => dashFilter.apply(products), [products, dashFilter]);
   const table = useReactTable({
-    data: products,
+    data: shownProducts,
     columns,
     state: {
       globalFilter,
@@ -267,6 +270,7 @@ export default function PendingUploadReports() {
           )}
         >
           <Toolbar table={table} />
+          <DashboardFilterBanner filter={dashFilter} />
 
           <div
             className={clsx(

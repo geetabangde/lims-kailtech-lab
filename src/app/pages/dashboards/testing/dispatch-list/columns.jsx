@@ -81,6 +81,19 @@ export const columns = [
     }
   ),
 
+  // 05-Dec-2026: special instruction for dispatch (entered on the new Add TRF form)
+  columnHelper.accessor("dispatch_instruction", {
+    header: "DISPATCH INSTRUCTION",
+    cell: (info) => {
+      const v = info.getValue();
+      return v ? (
+        <div className="block max-w-[220px] whitespace-normal text-sm font-medium text-amber-700 dark:text-amber-400">{v}</div>
+      ) : (
+        <span className="text-gray-400">—</span>
+      );
+    },
+  }),
+
   // ── Contact Person (Name + Designation + Email + Mobile) ──────────────────
   columnHelper.accessor("concernpersonname", {
     id: "contactperson",

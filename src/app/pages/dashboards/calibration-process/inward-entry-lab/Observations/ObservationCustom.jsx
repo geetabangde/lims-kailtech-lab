@@ -559,6 +559,17 @@ const ObservationCustom = ({
   );
 };
 
+// 09-Dec-2026 (lab, Dead Weight Tester item 74324): a master least count converted from another unit to an odd value
+// (e.g. 0.01 bar -> 0.01019716 kg/cm2) cannot be used as a divisibility rule or for decimals. Only such points
+// (unit-converted AND 4+ significant digits) skip the master divisibility check and take the error decimals from the
+// master reading as entered (0.20 -> 2 decimals, 0.001 -> 3). Clean conversions (0.0001, 0.1 ...) behave as before.
+export const isIrregularConvertedLc = (mm) => {
+  if (!mm || !mm.leastcount_unit_converted) return false;
+  const s = String(mm.leastcount ?? '').trim();
+  if (!/^\d*\.?\d+$/.test(s)) return false;
+  return s.replace('.', '').replace(/^0+/, '').length > 3;
+};
+
 // Exported calculation function for use in CalibrateStep3
 export const calculateCustomValues = (rowData, instrument, point = null) => {
   const result = {};
@@ -596,7 +607,7 @@ export const calculateCustomValues = (rowData, instrument, point = null) => {
     );
   }
 
-  const masterDecimals = masterDecimalsParsed ?? errorDecimals;
+  let masterDecimals = masterDecimalsParsed ?? errorDecimals;
   const uucDecimals = uucDecimalsParsed ?? errorDecimals;
 
   const getCustomLayoutIndices = (inst) => {
@@ -674,6 +685,18 @@ export const calculateCustomValues = (rowData, instrument, point = null) => {
   };
 
   const layout = getCustomLayoutIndices(instrument);
+  if (layout && isIrregularConvertedLc(point?.master_matrix)) {
+    const masterCols = [...layout.masterObsIndices];
+    if (layout.setpointIdx !== -1 && instrument?.setpoint === 'Master') masterCols.push(layout.setpointIdx);
+    const entered = masterCols
+      .map(idx => (rowData[idx] ?? '').toString().trim())
+      .filter(v => v !== '' && !isNaN(parseFloat(v)))
+      .map(v => (v.includes('.') ? v.split('.')[1].length : 0));
+    if (entered.length > 0) {
+      masterDecimals = Math.max(...entered);
+      errorDecimals = masterDecimals;
+    }
+  }
   if (layout) {
     if (layout.masterObsIndices.length > 0) {
       const validMasterVals = layout.masterObsIndices

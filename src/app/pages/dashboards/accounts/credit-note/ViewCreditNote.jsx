@@ -307,6 +307,13 @@ export default function ViewCreditNote() {
       // Use stCode (which is properly extracted from GSTIN above) for the API payload
       let posCode = stCode;
 
+      // Alankit rejects a buyer Location shorter than 3 characters (error 5002)
+      const buyerLoc = String((data._address && data._address.city ? data._address.city : data.city) || "").trim();
+      if (buyerLoc.length < 3) {
+        toast.error("Customer address city is missing or invalid. Please correct the city in the customer address, then generate the E-Invoice again.");
+        return;
+      }
+
       const payload = {
         Version: "1.1",
         TranDtls: { TaxSch: "GST", SupTyp: supTyp, RegRev: reverseCharge, EcmGstin: null, IgstOnIntra: "N" },
@@ -325,7 +332,7 @@ export default function ViewCreditNote() {
           LglNm: data.customername ? data.customername.substring(0, 99) : "",
           Pos: isOutsideIndia ? "96" : posCode,
           Addr1: ((data._address && data._address.address ? data._address.address : data.address) || "").replace(/[\r\n]+/g, ' ').substring(0, 99),
-          Loc: (data._address && data._address.city ? data._address.city : data.city) || "",
+          Loc: buyerLoc,
           Pin: isOutsideIndia ? 999999 : (() => {
             const pinToMatch = data._address && data._address.pincode ? data._address.pincode : (data.pincode || data.address || "");
             const match = String(pinToMatch).match(/\b\d{6}\b/);

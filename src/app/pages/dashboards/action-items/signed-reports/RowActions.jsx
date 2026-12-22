@@ -5,6 +5,7 @@ import PropTypes from "prop-types";
 import axios from "utils/axios";
 import { DispatchEmailButton } from "components/shared/DispatchEmailButton";
 import { MarkSentButton } from "components/shared/MarkSentButton";
+import { AllVersionsButton } from "components/shared/AllVersionsButton";
 
 // ----------------------------------------------------------------------
 
@@ -21,13 +22,15 @@ function AmendedUploadLink({ id }) {
     axios.get(`/testing/amendment/status/${id}`).then((r) => alive && setSt(r.data?.data || null)).catch(() => {});
     return () => { alive = false; };
   }, [id]);
-  if (!st || (!st.approved_request_id && !(st.versions && st.versions.length))) return null;
+  if (!st || (!st.approved_request_id && !st.pending_review && !(st.versions && st.versions.length))) return null;
+  // 17-Dec-2026: upload-type packages upload the amended report; system-generated packages are edited and re-issued
+  const reissue = st.approved_request_id ? st.upload_type === false : !!st.pending_review;
   return (
     <Link
-      to={`/dashboards/action-items/signed-reports/amend/${id}`}
+      to={reissue ? `/dashboards/action-items/signed-reports/reissue/${id}` : `/dashboards/action-items/signed-reports/amend/${id}`}
       className="rounded-md bg-primary-600 px-2 py-1 text-center text-[10.5px] whitespace-nowrap font-semibold text-white shadow-sm transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-400"
     >
-      {st.approved_request_id ? "Upload Amended Report" : "Report Versions"}
+      {st.approved_request_id ? (st.upload_type === false ? "Edit & Re-issue Report" : "Upload Amended Report") : st.pending_review ? "Amendment awaiting review" : "Report Versions"}
     </Link>
   );
 }
@@ -150,6 +153,32 @@ export function RowActions({ row, table }) {
           )}
         </>
       )}
+
+      {/* 18-Dec-2026: once a report has been modified (rev >= 1) the original copy (testreport{id}.pdf) stays available here */}
+      {Number(row.original.rev) >= 1 && view_report && (
+        <>
+          <a
+            href={view_report.replace(/\/test\d*report(\d+\.pdf)/, "/testreport$1")}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md bg-slate-500 px-2 py-1 text-center text-[10.5px] whitespace-nowrap font-semibold text-white shadow-sm transition hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            View Original Report
+          </a>
+          {view_report_with && (
+            <a
+              href={view_report_with.replace(/\/test\d*reportlh(\d+\.pdf)/, "/testreportlh$1")}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-md bg-slate-500 px-2 py-1 text-center text-[10.5px] whitespace-nowrap font-semibold text-white shadow-sm transition hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            >
+              View Original With Letterhead
+            </a>
+          )}
+        </>
+      )}
+
+      {Number(row.original.rev) >= 1 && [267, 202, 411, 203, 204, 412, 503].some((p) => permissions.includes(p)) && <AllVersionsButton id={id} />}
 
       {/* Email the final reports + testing invoice of this TRF (management only; test mode) */}
       <DispatchEmailButton trfId={trf} />

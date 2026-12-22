@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import CustomerOnAccountCard from "../CustomerOnAccountCard";
+import { Fragment, useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import axios from "utils/axios";
 import { toast } from "sonner";
+import { bisEinvoiceGuard } from "./bisEinvoiceGuard";
+import { buildBisDisplayGroups } from "./bisDisplayGroups";
 import { Page } from "components/shared/Page";
 import { parseUserPermissions } from "utils/permissions";
 import logo from "assets/krtc.jpg";
@@ -181,6 +184,8 @@ function DetailedInvoicePrintTemplate({
   inv,
   addr,
   items,
+  isBis = false,
+  bisLines = [],
   signUrl,
   digitalSignUrl,
   withLH,
@@ -347,34 +352,77 @@ function DetailedInvoicePrintTemplate({
           </tr>
         </thead>
         <tbody>
-          {items.map((item, idx) => (
-            <tr
-              key={item.id ?? idx}
-              style={{ backgroundColor: idx % 2 === 1 ? "#f9fafb" : "#fff" }}
-            >
-              <td style={S.tdC}>{idx + 1}</td>
-              <td style={S.td}>
-                <div dangerouslySetInnerHTML={{ __html: item.description }} />
-                {/* PHP: parameters from packageparameters joined parameters by pricematrixid */}
-                {Array.isArray(item.parameters) &&
-                  item.parameters.map((p, pi) => (
-                    <div
-                      key={pi}
-                      style={{ marginLeft: 8, fontSize: 10, color: "#444" }}
-                    >
-                      {p.name}
-                    </div>
-                  ))}
-              </td>
-              <td style={S.tdC}>
-                {item.meter_option == 1
-                  ? Math.round(item.meter * 100) / 100
-                  : item.qty}
-              </td>
-              <td style={S.tdC}>{item.rate}</td>
-              <td style={S.tdR}>{f2(item.amount)}</td>
-            </tr>
-          ))}
+          {isBis ? (
+            <>
+              {buildBisDisplayGroups(items, bisLines).map((grp, gIdx) => {
+                const isGrouped = grp.rows.some((r) => r.clauseName);
+                if (!isGrouped && grp.rows.length === 1) {
+                  const item = grp.rows[0].item;
+                  return (
+                    <tr key={grp.key} style={{ backgroundColor: gIdx % 2 === 1 ? "#f9fafb" : "#fff" }}>
+                      <td style={S.tdC}>{gIdx + 1}</td>
+                      <td style={S.td}><div dangerouslySetInnerHTML={{ __html: item.description }} /></td>
+                      <td style={S.tdC}>{Math.round((item.meter_option == 1 ? item.meter : item.qty) * 100) / 100}</td>
+                      <td style={S.tdC}>{item.rate}</td>
+                      <td style={S.tdR}>{f2(item.amount)}</td>
+                    </tr>
+                  );
+                }
+                return (
+                  <Fragment key={grp.key}>
+                    <tr style={{ backgroundColor: "#f9fafb" }}>
+                      {/* 15-Dec-2026 (Dharmendra): merged heading row */}
+                      <td style={{ ...S.td, fontWeight: "bold" }} colSpan={5}>
+                        <div dangerouslySetInnerHTML={{ __html: grp.title }} />
+                      </td>
+                    </tr>
+                    {grp.rows.map(({ item, clauseName }, rIdx) => (
+                      <tr key={item.id ?? `${grp.key}_${rIdx}`}>
+                        <td style={S.tdC}>{rIdx + 1}</td>
+                        <td style={{ ...S.td, paddingLeft: 14 }}>{clauseName || item.description}</td>
+                        <td style={S.tdC}>{Math.round((item.meter_option == 1 ? item.meter : item.qty) * 100) / 100}</td>
+                        <td style={S.tdC}>{item.rate}</td>
+                        <td style={S.tdR}>{f2(item.amount)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                );
+              })}
+              <tr>
+                <td style={{ ...S.td, fontWeight: "bold", textAlign: "right" }} colSpan={4}>Total Amount</td>
+                <td style={{ ...S.tdR, fontWeight: "bold" }}>{f2(items.reduce((s, it) => s + parseFloat(it.amount || 0), 0))}</td>
+              </tr>
+            </>
+          ) : (
+            items.map((item, idx) => (
+              <tr
+                key={item.id ?? idx}
+                style={{ backgroundColor: idx % 2 === 1 ? "#f9fafb" : "#fff" }}
+              >
+                <td style={S.tdC}>{idx + 1}</td>
+                <td style={S.td}>
+                  <div dangerouslySetInnerHTML={{ __html: item.description }} />
+                  {/* PHP: parameters from packageparameters joined parameters by pricematrixid */}
+                  {Array.isArray(item.parameters) &&
+                    item.parameters.map((p, pi) => (
+                      <div
+                        key={pi}
+                        style={{ marginLeft: 8, fontSize: 10, color: "#444" }}
+                      >
+                        {p.name}
+                      </div>
+                    ))}
+                </td>
+                <td style={S.tdC}>
+                  {item.meter_option == 1
+                    ? Math.round(item.meter * 100) / 100
+                    : item.qty}
+                </td>
+                <td style={S.tdC}>{item.rate}</td>
+                <td style={S.tdR}>{f2(item.amount)}</td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
 
@@ -683,6 +731,7 @@ export default function ViewDetailedInvoice() {
 
   const [invoice, setInvoice] = useState(null);
   const [items, setItems] = useState([]);
+  const [bisInfo, setBisInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [companyInfo, setCompanyInfo] = useState(null);
   const [states, setStates] = useState([]);
@@ -710,6 +759,10 @@ export default function ViewDetailedInvoice() {
         _digital_signature: d.digital_signature,
       });
       setItems(Array.isArray(d.items) ? d.items : []);
+      axios
+        .get(`/accounts/bis/invoice/${id}`)
+        .then((r) => setBisInfo(r.data || null))
+        .catch(() => setBisInfo(null));
     } catch {
       toast.error("Failed to load invoice");
     } finally {
@@ -762,7 +815,8 @@ export default function ViewDetailedInvoice() {
   const isEinvoice = Number(invoice.status) === 2;
 
   // PHP: meter_option from invoicerow where status=1
-  const hasMeter = items.some((it) => it.meter_option == 1);
+  const isBis = !!bisInfo?.is_bis;
+  const hasMeter = !isBis && items.some((it) => it.meter_option == 1);
 
   // ── Grouping logic (per user request) ──────────────────────────────────────
   const groupedItemsMap = items.reduce((acc, item) => {
@@ -863,6 +917,13 @@ export default function ViewDetailedInvoice() {
       const dateParts = invoice.approved_on ? invoice.approved_on.split(' ')[0].split('-') : [];
       const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : "";
 
+      // Alankit rejects a buyer Location shorter than 3 characters (error 5002)
+      const buyerLoc = String(invoice._address?.city || invoice._address?.billing_city || "").trim();
+      if (buyerLoc.length < 3) {
+        toast.error("Customer address city is missing or invalid. Please correct the city in the customer address, then generate the E-Invoice again.");
+        return;
+      }
+
       const payload = {
         Version: "1.1",
         TranDtls: { TaxSch: "GST", SupTyp: supTyp, RegRev: "N", EcmGstin: null, IgstOnIntra: "N" },
@@ -881,7 +942,7 @@ export default function ViewDetailedInvoice() {
           LglNm: invoice.customername ? invoice.customername.substring(0, 99) : "",
           Pos: isOutsideIndia ? "96" : (isNaN(Number(statecode)) ? "96" : String(statecode).padStart(2, '0')),
           Addr1: (invoice._address?.address || invoice.address || "").replace(/[\r\n]+/g, ' ').substring(0, 99),
-          Loc: invoice._address?.city || "",
+          Loc: buyerLoc,
           Pin: isOutsideIndia ? 999999 : (() => {
             const rawPin = String(invoice._address?.pincode || "");
             const match = rawPin.match(/\b\d{6}\b/);
@@ -925,6 +986,12 @@ export default function ViewDetailedInvoice() {
         ExpDtls: { CntCode: "IN" }
       };
 
+      // BIS Phase B (10-Dec-2026): a BIS parameter-wise bill must add up before it is sent (Normal / Fix Cost: no change)
+      const bisStop = await bisEinvoiceGuard(id, payload, invoice);
+      if (bisStop) {
+        toast.error(bisStop);
+        return;
+      }
       await axios.post(`/einvoice/generate?invoiceid=${id}`, payload);
       toast.success("E-Invoice generated");
       setEinvModal(false);
@@ -970,6 +1037,8 @@ export default function ViewDetailedInvoice() {
       inv: invoice,
       addr: invoice._address ?? {},
       items: finalItems,
+      isBis,
+      bisLines: bisInfo?.lines || [],
       signUrl: invoice._signature_image,
       digitalSignUrl: invoice._digital_signature,
       companyInfo,
@@ -983,6 +1052,7 @@ export default function ViewDetailedInvoice() {
     <Page title="View Detailed Invoice">
       <div className="transition-content px-[var(--margin-x)] pb-10">
         {/* ── Action buttons ── */}
+        <CustomerOnAccountCard invoiceId={id} className="mb-4" />
         <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
           <button
             onClick={() => handleExport(true)}
@@ -1194,42 +1264,92 @@ export default function ViewDetailedInvoice() {
               </tr>
             </thead>
             <tbody>
-              {finalItems.map((item, idx) => (
-                <tr
-                  key={item.id ?? idx}
-                  className="dark:odd:bg-dark-900 dark:even:bg-dark-800 odd:bg-white even:bg-gray-50"
-                >
-                  <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
-                    {idx + 1}
-                  </td>
-                  <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5">
-                    <div
-                      dangerouslySetInnerHTML={{ __html: item.description }}
-                    />
-                    {Array.isArray(item.parameters) &&
-                      item.parameters.map((p, pi) => (
-                        <div
-                          key={pi}
-                          className="ml-2 text-gray-500"
-                          style={{ fontSize: 10 }}
-                        >
-                          {p.name}
-                        </div>
-                      ))}
-                  </td>
-                  <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
-                    {item.meter_option == 1
-                      ? Math.round(item.meter * 100) / 100
-                      : item.qty}
-                  </td>
-                  <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
-                    {item.rate}
-                  </td>
-                  <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-right">
-                    {fmt(item.amount)}
-                  </td>
-                </tr>
-              ))}
+              {isBis ? (
+                <>
+                  {buildBisDisplayGroups(finalItems, bisInfo?.lines || []).map((grp, gIdx) => {
+                    const isGrouped = grp.rows.some((r) => r.clauseName);
+                    if (!isGrouped && grp.rows.length === 1) {
+                      const item = grp.rows[0].item;
+                      return (
+                        <tr key={grp.key} className="dark:odd:bg-dark-900 dark:even:bg-dark-800 odd:bg-white even:bg-gray-50">
+                          <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">{gIdx + 1}</td>
+                          <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5">
+                            <div dangerouslySetInnerHTML={{ __html: item.description }} />
+                          </td>
+                          <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
+                            {Math.round((item.meter_option == 1 ? item.meter : item.qty) * 100) / 100}
+                          </td>
+                          <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">{item.rate}</td>
+                          <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-right">{fmt(item.amount)}</td>
+                        </tr>
+                      );
+                    }
+                    return (
+                      <Fragment key={grp.key}>
+                        <tr className="dark:bg-dark-800 bg-gray-50 font-semibold">
+                          <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5" colSpan={5}>
+                            <div dangerouslySetInnerHTML={{ __html: grp.title }} />
+                          </td>
+                        </tr>
+                        {grp.rows.map(({ item, clauseName }, rIdx) => (
+                          <tr key={item.id ?? `${grp.key}_${rIdx}`} className="dark:bg-dark-900 bg-white">
+                            <td className="dark:border-dark-500 border border-gray-400 px-2 py-1 text-center">{rIdx + 1}</td>
+                            <td className="dark:border-dark-500 border border-gray-400 py-1 pr-2 pl-5">{clauseName || item.description}</td>
+                            <td className="dark:border-dark-500 border border-gray-400 px-2 py-1 text-center">
+                              {Math.round((item.meter_option == 1 ? item.meter : item.qty) * 100) / 100}
+                            </td>
+                            <td className="dark:border-dark-500 border border-gray-400 px-2 py-1 text-center">{item.rate}</td>
+                            <td className="dark:border-dark-500 border border-gray-400 px-2 py-1 text-right">{fmt(item.amount)}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                  <tr className="dark:bg-dark-800 bg-gray-50 font-bold">
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-right" colSpan={4}>Total Amount</td>
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-right">
+                      {fmt(finalItems.reduce((s, it) => s + parseFloat(it.amount || 0), 0))}
+                    </td>
+                  </tr>
+                </>
+              ) : (
+                finalItems.map((item, idx) => (
+                  <tr
+                    key={item.id ?? idx}
+                    className="dark:odd:bg-dark-900 dark:even:bg-dark-800 odd:bg-white even:bg-gray-50"
+                  >
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
+                      {idx + 1}
+                    </td>
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5">
+                      <div
+                        dangerouslySetInnerHTML={{ __html: item.description }}
+                      />
+                      {Array.isArray(item.parameters) &&
+                        item.parameters.map((p, pi) => (
+                          <div
+                            key={pi}
+                            className="ml-2 text-gray-500"
+                            style={{ fontSize: 10 }}
+                          >
+                            {p.name}
+                          </div>
+                        ))}
+                    </td>
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
+                      {item.meter_option == 1
+                        ? Math.round(item.meter * 100) / 100
+                        : item.qty}
+                    </td>
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-center">
+                      {item.rate}
+                    </td>
+                    <td className="dark:border-dark-500 border border-gray-400 px-2 py-1.5 text-right">
+                      {fmt(item.amount)}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
 

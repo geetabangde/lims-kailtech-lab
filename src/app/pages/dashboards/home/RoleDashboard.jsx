@@ -22,7 +22,7 @@ export function StatCard({ title, value, hint, tone = "indigo", onClick, href })
     </>
   );
   const cls =
-    "col-span-12 sm:col-span-6 md:col-span-4 xl:col-span-3 block rounded-lg border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-gray-300 hover:shadow dark:border-dark-600 dark:bg-dark-800";
+    "col-span-12 sm:col-span-6 xl:col-span-4 flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-gray-300 hover:shadow dark:border-dark-600 dark:bg-dark-800";
   if (href) return <Link to={href} className={cls}>{body}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={`${cls} cursor-pointer`}>{body}</button>;
   return <div className={cls}>{body}</div>;
@@ -92,11 +92,13 @@ function SampleDetails({ spec, onClose }) {
     return () => { live = false; };
   }, [spec, from, to]);
 
+  // 05-Dec-2026 (Rahul Pagare): chemists see the product (Coal, Cement ...) instead of the BRN, plus who allotted it.
   const cols = spec.type === "testing"
     ? [
         { key: "lrn", label: "LRN" },
-        { key: "brn", label: "BRN" },
-        ...(spec.scope === "dept" ? [{ key: "person", label: "Chemist" }] : []),
+        { key: "product", label: "Product" },
+        ...(spec.scope === "dept" ? [{ key: "brn", label: "BRN" }, { key: "person", label: "Chemist" }] : []),
+        { key: "allotted_by", label: "Allotted by" },
         { key: "allotted", label: "Allotted", render: (r) => fmt(r.allotted) },
         { key: "duedate", label: "Due date", render: (r) => fmt(r.duedate) },
       ]
@@ -109,6 +111,17 @@ function SampleDetails({ spec, onClose }) {
         { key: "duedate", label: "Due date", render: (r) => fmt(r.duedate) },
       ];
 
+  const shown = Array.isArray(rows) && spec.filter === "ontrack" ? rows.filter((r) => !isOverdueRow(r)) : rows;
+  const personWise = spec.scope === "dept" && Array.isArray(shown) && shown.length > 0
+    ? Object.values(shown.reduce((acc, r) => {
+        const k = r.person || "-";
+        acc[k] = acc[k] || { person: k, total: 0, ontrack: 0, overdue: 0 };
+        acc[k].total += 1;
+        if (isOverdueRow(r)) acc[k].overdue += 1; else acc[k].ontrack += 1;
+        return acc;
+      }, {})).sort((a, b) => b.total - a.total)
+    : null;
+
   return (
     <Modal title={spec.title} onClose={onClose}>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -116,55 +129,134 @@ function SampleDetails({ spec, onClose }) {
         <label className="flex items-center gap-1">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded border border-gray-300 px-2 py-1 dark:border-dark-500 dark:bg-dark-700" /></label>
         <span className="text-xs text-gray-500">Allotment date, current financial year{rows && rows.length >= 500 ? " (first 500 shown)" : ""}</span>
       </div>
-      {rows === null ? <p className="py-6 text-center text-sm text-gray-500">Loading...</p> : <SimpleTable columns={cols} rows={rows} />}
+      {personWise && (
+        <div className="mb-4">
+          <div className="mb-1 text-xs font-semibold uppercase text-gray-500">Person-wise</div>
+          <SimpleTable
+            columns={[
+              { key: "person", label: spec.type === "testing" ? "Chemist" : "Engineer" },
+              { key: "total", label: "Total" },
+              ...(["under", "overdue"].includes(spec.kind) ? [{ key: "ontrack", label: "On track" }, { key: "overdue", label: "Overdue" }] : []),
+            ]}
+            rows={personWise}
+          />
+        </div>
+      )}
+      {spec.type === "testing" && Array.isArray(rows) && rows.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2 text-xs">
+          <span className="text-gray-500">Allotted by:</span>
+          {Object.entries(rows.reduce((acc, r) => { const k = r.allotted_by || "-"; acc[k] = (acc[k] || 0) + 1; return acc; }, {}))
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, n]) => (
+              <span key={name} className="rounded bg-gray-100 px-2 py-0.5 dark:bg-dark-600">{name}: <b>{n}</b></span>
+            ))}
+        </div>
+      )}
+      {rows === null ? <p className="py-6 text-center text-sm text-gray-500">Loading...</p> : <SimpleTable columns={cols} rows={shown} />}
     </Modal>
+  );
+}
+
+// 05-Dec-2026: compact cards - one card holds the main number plus its sub-counts (each row clickable).
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const isOverdueRow = (r) => {
+  const d = String(r.duedate || "").slice(0, 10);
+  return d > "2000-01-01" && d < todayIso();
+};
+
+export function CompactCard({ title, value, tone = "indigo", hint, onMain, href, rows = [] }) {
+  const main = (
+    <>
+      <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{title}</div>
+      <div className={`mt-2 text-3xl font-bold leading-none ${TONES[tone] || TONES.indigo}`}>{value ?? 0}</div>
+      {hint ? <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</div> : null}
+    </>
+  );
+  const rowCls = "flex w-full items-center justify-between rounded px-2 py-1 text-sm hover:bg-gray-50 dark:hover:bg-dark-700";
+  return (
+    <div className="col-span-12 sm:col-span-6 xl:col-span-4 flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-600 dark:bg-dark-800">
+      {href ? <Link to={href} className="block">{main}</Link> : onMain ? <button type="button" onClick={onMain} className="block w-full text-left">{main}</button> : main}
+      <div className="mt-3 space-y-1 border-t border-gray-100 pt-2 dark:border-dark-600">
+        {rows.map((r) => {
+          const inner = (
+            <>
+              <span className="text-gray-600 dark:text-gray-300">{r.label}</span>
+              <span className={`font-semibold ${TONES[r.tone] || "text-gray-800 dark:text-gray-100"}`}>{r.value ?? 0}</span>
+            </>
+          );
+          if (r.href) return <Link key={r.label} to={r.href} className={rowCls}>{inner}</Link>;
+          if (r.onClick) return <button key={r.label} type="button" onClick={r.onClick} className={rowCls}>{inner}</button>;
+          return <div key={r.label} className={rowCls}>{inner}</div>;
+        })}
+      </div>
+    </div>
   );
 }
 
 function SampleCards({ type, cards, scope, open }) {
   if (!cards) return null;
   const isTest = type === "testing";
-  const noun = isTest ? "samples" : "instruments";
-  const defs = [
-    { kind: "assigned", title: isTest ? "Assigned samples" : "Assigned instruments", tone: "indigo", hint: "This financial year" },
-    { kind: "month", title: "This month", tone: "cyan", hint: `${noun} allotted this month` },
-    { kind: "today", title: "Today", tone: "emerald", hint: `${noun} allotted today` },
-    { kind: "under", title: isTest ? "Under testing" : "Under calibration", tone: "amber", hint: "Not yet completed" },
-    { kind: "overdue", title: "Overdue", tone: "red", hint: "Past due date (current FY)" },
-  ];
-  return defs.map((d) => (
-    <StatCard
-      key={`${type}-${scope}-${d.kind}`}
-      title={`${isTest ? "Testing" : "Calibration"} - ${d.title}`}
-      value={cards[d.kind]}
-      tone={d.tone}
-      hint={d.hint}
-      onClick={() => open({ type, kind: d.kind, scope, title: `${isTest ? "Testing" : "Calibration"} - ${d.title}${scope === "dept" ? " (department)" : ""}` })}
-    />
-  ));
-}
-
-function IndentCards({ indent, scope }) {
-  if (!indent) return null;
-  const who = scope === "dept" ? "Department indent" : "Indent raised by me";
-  const href = "/dashboards/inventory/purchase-requisition";
+  const word = isTest ? "Testing" : "Calibration";
+  const dept = scope === "dept" ? " (department)" : "";
+  const go = (kind, title, extra = {}) => () => open({ type, kind, scope, title: `${word} - ${title}${dept}`, ...extra });
+  const under = Number(cards.under || 0);
+  const overdue = Number(cards.overdue || 0);
   return (
     <>
-      <StatCard title={`${who} - total`} value={indent.total} tone="cyan" href={href} hint="This financial year" />
-      <StatCard title={`${who} - pending`} value={indent.pending} tone="amber" href={href} />
-      <StatCard title={`${who} - completed`} value={indent.completed} tone="emerald" href={href} />
+      <CompactCard
+        title={isTest ? "Total assigned samples" : "Total assigned instruments"}
+        value={cards.assigned}
+        tone="indigo"
+        hint={`${word} - this financial year`}
+        onMain={go("assigned", isTest ? "Total assigned samples" : "Total assigned instruments")}
+        rows={[
+          { label: "This month", value: cards.month, tone: "cyan", onClick: go("month", "Assigned this month") },
+          { label: "Today", value: cards.today, tone: "emerald", onClick: go("today", "Assigned today") },
+        ]}
+      />
+      <CompactCard
+        title={isTest ? "Under testing" : "Under calibration"}
+        value={under}
+        tone="amber"
+        hint={scope === "dept" ? "Not yet completed - click for person-wise" : "Not yet completed"}
+        onMain={go("under", isTest ? "Under testing" : "Under calibration")}
+        rows={[
+          { label: "Within TAT (on track)", value: Math.max(under - overdue, 0), tone: "emerald", onClick: go("under", "Within TAT (on track)", { filter: "ontrack" }) },
+          { label: "Overdue", value: overdue, tone: "red", onClick: go("overdue", "Overdue") },
+        ]}
+      />
     </>
   );
 }
 
-export function InstrumentCards({ due, returns, title }) {
+function IndentCards({ indent, scope }) {
+  if (!indent) return null;
+  const href = "/dashboards/inventory/purchase-requisition";
+  return (
+    <CompactCard
+      title={scope === "dept" ? "Department indents" : "Total indents raised by me"}
+      value={indent.total}
+      tone="cyan"
+      hint="This financial year"
+      href={href}
+      rows={[
+        { label: "Pending", value: indent.pending, tone: "amber", href },
+        { label: "Completed", value: indent.completed, tone: "emerald", href },
+      ]}
+    />
+  );
+}
+
+export function InstrumentCards({ due, returns, title, showDue = true }) {
   const [view, setView] = useState(null);
   const dueRows = Array.isArray(due) ? due : [];
   const retRows = Array.isArray(returns) ? returns : null;
   return (
     <>
       <Section title={title || "Instruments"}>
-        <StatCard title="Master instruments / equipment due in next 30 days" value={dueRows.length} tone="amber" hint="Includes overdue calibration" onClick={() => setView("due")} />
+        {showDue ? (
+          <StatCard title="Master instruments / equipment due in next 30 days" value={dueRows.length} tone="amber" hint="Includes overdue calibration" onClick={() => setView("due")} />
+        ) : null}
         {retRows ? (
           <StatCard title="Pending instruments to return" value={retRows.length} tone="red" hint={`${retRows.filter((r) => r.is_overdue).length} past expected return date`} onClick={() => setView("return")} />
         ) : null}
@@ -189,39 +281,6 @@ export function InstrumentCards({ due, returns, title }) {
   );
 }
 
-// Department pending e-signatures: shows whose signature is waiting. The Approve Signature page lists only the signed-in user's own.
-function SignatureDetails({ onClose }) {
-  const [rows, setRows] = useState(null);
-  useEffect(() => {
-    let live = true;
-    axios
-      .get("/dashboard/card-details", { params: { type: "esignature", scope: "dept" } })
-      .then((r) => { if (live) setRows(r.data?.data || []); })
-      .catch(() => { if (live) setRows([]); });
-    return () => { live = false; };
-  }, []);
-  return (
-    <Modal title="Department - pending e-signatures" onClose={onClose}>
-      <p className="mb-3 text-xs text-gray-500">Each person approves their own signatures on the Approve Signature page (current financial year).</p>
-      {rows === null ? (
-        <p className="py-6 text-center text-sm text-gray-500">Loading...</p>
-      ) : (
-        <SimpleTable
-          columns={[
-            { key: "lrn", label: "LRN" },
-            { key: "brn", label: "BRN" },
-            { key: "customer", label: "Customer" },
-            { key: "product", label: "Product" },
-            { key: "person", label: "Waiting for" },
-            { key: "allotted", label: "Since", render: (r) => fmt(r.allotted) },
-          ]}
-          rows={rows}
-        />
-      )}
-    </Modal>
-  );
-}
-
 function ExistingCard({ title, value, href, tone, hint }) {
   return <StatCard title={title} value={value} href={href} tone={tone} hint={hint} />;
 }
@@ -229,7 +288,6 @@ function ExistingCard({ title, value, href, tone, hint }) {
 export function RoleDashboard({ data }) {
   const role = data?.role_dashboard || {};
   const [spec, setSpec] = useState(null);
-  const [showSig, setShowSig] = useState(false);
   const ind = role.individual || {};
   const dep = role.department || null;
   const dt = data?.department_tasks || {};
@@ -255,14 +313,12 @@ export function RoleDashboard({ data }) {
             {dt.hod_review && <ExistingCard title="Pending for HOD review" value={dt.hod_review.reports} href="/dashboards/action-items/review-by-hod" tone="indigo" />}
             {dt.qa_review_hod && <ExistingCard title="Pending for QA review" value={dt.qa_review_hod.reports} href="/dashboards/action-items/review-by-qa" tone="red" />}
             <ExistingCard title="Pending for upload report" value={dep.upload_report} href="/dashboards/action-items/pending-upload-reports" tone="red" />
-            <StatCard title="Pending e-signature" value={dep.esignature} tone="indigo" hint="Department - click to see whose" onClick={() => setShowSig(true)} />
             <IndentCards indent={dep.indent} scope="dept" />
           </Section>
           <InstrumentCards title="Department Instruments" due={data?.instruments_due} returns={role.returns_dept} />
         </>
       )}
       {spec && <SampleDetails spec={spec} onClose={() => setSpec(null)} />}
-      {showSig && <SignatureDetails onClose={() => setShowSig(false)} />}
     </div>
   );
 }

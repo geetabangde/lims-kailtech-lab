@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button, Input, Select } from "components/ui";
 import { Page } from "components/shared/Page";
 import ReactSelect from "react-select";
+import { CustomerMasterExtraFields } from "./CustomerMasterExtraFields";
 
 // Phone and Email dynamic management helpers
 const parsePhoneNumbers = (raw) => {
@@ -61,6 +62,9 @@ export default function EditCustomer() {
   const [formData, setFormData] = useState({
     name: "",
     customertype: [],
+    customercategory: "",
+    bd: "",
+    consultant: "",
     modeofpayment: "",
     creditdays: "",
     creditamount: "",
@@ -279,6 +283,9 @@ export default function EditCustomer() {
         setFormData({
           name: mainCustomer.name || "",
           customertype: customerTypeArray,
+          customercategory: mainCustomer.customercategory || "",
+          bd: mainCustomer.bd ? String(mainCustomer.bd) : "",
+          consultant: mainCustomer.consultant ? String(mainCustomer.consultant) : "",
           modeofpayment: mainCustomer.modeofpayment != null ? String(mainCustomer.modeofpayment) : "",
           creditdays: mainCustomer.creditdays != null ? String(mainCustomer.creditdays) : "",
           creditamount: mainCustomer.creditamount != null ? String(mainCustomer.creditamount) : "",
@@ -641,6 +648,8 @@ export default function EditCustomer() {
               <p className="text-red-600 text-sm mt-1">This field is required</p>
             )}
           </div>
+
+          <CustomerMasterExtraFields values={formData} onChange={(k, val) => setFormData((prev) => ({ ...prev, [k]: val }))} />
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-white mb-1">

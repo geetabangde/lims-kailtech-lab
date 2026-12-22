@@ -10,9 +10,11 @@
 //   potype == "Normal" → show Rate + Amount columns
 //   meter_option == 1  → show "Meter's" column, else "No's"
 
+import { Fragment } from "react";
 import logo from "assets/krtc.jpg";
 import { toast } from "sonner";
 import { renderToStaticMarkup } from "react-dom/server";
+import { buildBisDisplayGroups } from "./bisDisplayGroups";
 
 // ─── Shared inline style tokens (zero Tailwind / zero oklch) ─────────────────
 const S = {
@@ -58,7 +60,7 @@ export function numberToWords(n) {
 }
 
 // ─── Print template — ALL inline styles, zero Tailwind, zero oklch ───────────
-function InvoicePrintTemplate({ inv, addr, items, qrUrl, signUrl, digitalSignUrl, withLH, companyInfo, logoSrc, states = [] }) {
+function InvoicePrintTemplate({ inv, addr, items, isBis = false, bisLines = [], qrUrl, signUrl, digitalSignUrl, withLH, companyInfo, logoSrc, states = [] }) {
     const statecode = !isNaN(inv.statecode) ? String(inv.statecode).padStart(2, "0") : inv.statecode;
     const isSGST = String(statecode) === "23";
     const matchedState = states.find(s => String(s.gst_code).padStart(2, "0") === String(statecode).padStart(2, "0"));
@@ -86,7 +88,7 @@ function InvoicePrintTemplate({ inv, addr, items, qrUrl, signUrl, digitalSignUrl
                 </div>
             )}
 
-            <div style={{ textAlign: "center", marginBottom: 8, paddingTop: withLH ? 10 : 80 }}>
+            <div style={{ textAlign: "center", marginBottom: 8, paddingTop: withLH ? 10 : "10mm" }}>
                 <div style={{ fontSize: 14, fontWeight: "bold", textTransform: "uppercase" }}>TAX INVOICE</div>
                 <div style={{ fontSize: 12, textTransform: "uppercase", marginTop: 4 }}>FOR {inv.typeofinvoice || ""} CHARGES</div>
                 <div style={{ fontSize: 12, textTransform: "uppercase", marginTop: 2 }}>ORIGINAL FOR RECIPIENT</div>
@@ -96,12 +98,18 @@ function InvoicePrintTemplate({ inv, addr, items, qrUrl, signUrl, digitalSignUrl
 
     return (
         <div style={S.wrap}>
-            {/* Page 1 */}
-            <div style={{ display: "block", minHeight: "257mm", position: "relative", paddingBottom: "50px" }}>
-                <div>
-                    <HeaderSection />
-
-                    {/* Customer + Invoice meta */}
+            <table className="page-frame" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginBottom: 0 }}>
+                <thead>
+                    <tr>
+                        <td>
+                            <HeaderSection />
+                        </td>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr className="page-1-body">
+                        <td>
+                            {/* Customer + Invoice meta */}
                     <table style={S.table}>
                         <colgroup>
                             <col style={{ width: status === 2 && safeQrUrl ? "45%" : "60%" }} />
@@ -168,20 +176,71 @@ function InvoicePrintTemplate({ inv, addr, items, qrUrl, signUrl, digitalSignUrl
                             </tr>
                         </thead>
                         <tbody>
-                            {items.map((item, idx) => {
-                                const displayAmount = f2(item.amount);
-                                return (
-                                    <tr key={item.id ?? idx}>
-                                        <td className="center">{idx + 1}</td>
-                                        <td dangerouslySetInnerHTML={{ __html: item.description }} />
-                                        <td className="center">{item.meter_option == 1 ? item.meter : item.qty}</td>
-                                        {isNormalPo && <>
-                                            <td className="center">{item.rate}</td>
-                                            <td className="right">{displayAmount}</td>
-                                        </>}
-                                    </tr>
-                                );
-                            })}
+                            {isBis ? (
+                                <>
+                                    {buildBisDisplayGroups(items, bisLines).map((grp, gIdx) => {
+                                        const isGrouped = grp.rows.some((r) => r.clauseName);
+                                        if (!isGrouped && grp.rows.length === 1) {
+                                            const item = grp.rows[0].item;
+                                            return (
+                                                <tr key={grp.key}>
+                                                    <td className="center">{gIdx + 1}</td>
+                                                    <td dangerouslySetInnerHTML={{ __html: item.description }} />
+                                                    <td className="center">{item.meter_option == 1 ? item.meter : item.qty}</td>
+                                                    {isNormalPo && <>
+                                                        <td className="center">{item.rate}</td>
+                                                        <td className="right">{f2(item.amount)}</td>
+                                                    </>}
+                                                </tr>
+                                            );
+                                        }
+                                        return (
+                                            <Fragment key={grp.key}>
+                                                <tr style={{ backgroundColor: "#f9fafb" }}>
+                                                    {/* 15-Dec-2026 (Dharmendra): the heading row is one merged cell across the whole row */}
+                                                    <td style={{ fontWeight: "bold" }} colSpan={isNormalPo ? 5 : 3}>
+                                                        <div dangerouslySetInnerHTML={{ __html: grp.title }} />
+                                                    </td>
+                                                </tr>
+                                                {grp.rows.map(({ item, clauseName }, rIdx) => (
+                                                    <tr key={item.id ?? `${grp.key}_${rIdx}`}>
+                                                        <td className="center">{rIdx + 1}</td>
+                                                        <td style={{ paddingLeft: 14 }}>{clauseName || item.description}</td>
+                                                        <td className="center">{item.meter_option == 1 ? item.meter : item.qty}</td>
+                                                        {isNormalPo && <>
+                                                            <td className="center">{item.rate}</td>
+                                                            <td className="right">{f2(item.amount)}</td>
+                                                        </>}
+                                                    </tr>
+                                                ))}
+                                            </Fragment>
+                                        );
+                                    })}
+                                    {isNormalPo && (
+                                        <tr>
+                                            <td style={{ fontWeight: "bold", textAlign: "right" }} colSpan={4}>Total Amount</td>
+                                            <td className="right" style={{ fontWeight: "bold" }}>
+                                                {f2(items.reduce((s, it) => s + parseFloat(it.amount || 0), 0))}
+                                            </td>
+                                        </tr>
+                                    )}
+                                </>
+                            ) : (
+                                items.map((item, idx) => {
+                                    const displayAmount = f2(item.amount);
+                                    return (
+                                        <tr key={item.id ?? idx}>
+                                            <td className="center">{idx + 1}</td>
+                                            <td dangerouslySetInnerHTML={{ __html: item.description }} />
+                                            <td className="center">{item.meter_option == 1 ? item.meter : item.qty}</td>
+                                            {isNormalPo && <>
+                                                <td className="center">{item.rate}</td>
+                                                <td className="right">{displayAmount}</td>
+                                            </>}
+                                        </tr>
+                                    );
+                                })
+                            )}
                         </tbody>
                     </table>
 
@@ -270,24 +329,13 @@ function InvoicePrintTemplate({ inv, addr, items, qrUrl, signUrl, digitalSignUrl
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                        </td>
+                    </tr>
 
-                {/* Page 1 Footer */}
-                <div style={{ textAlign: "center", fontSize: 11, paddingTop: 8, borderTop: "1px solid #000", position: "absolute", bottom: 0, left: 0, right: 0 }}>
-                    <div style={{ fontWeight: "bold" }}>
-                        Plot No.141 C, Electronic Complex, Pardeshipura, Indore-452010 (INDIA) Ph. +91-4787555 (30 Lines), 4046055,4048055
-                    </div>
-                    <div>
-                        Email : contact@kailtech.net,calibration@kailtech.net, Web: www.kailtech.net, CIN-U73100MP2006PTC019006
-                    </div>
-                </div>
-            </div>{/* end page 1 wrapper */}
-
-            {/* Page 2: Bank + Signatory */}
-            <div style={{ pageBreakBefore: "always", paddingTop: 10, display: "block", minHeight: "257mm", position: "relative", paddingBottom: "50px" }}>
-                <div>
-                    <HeaderSection />
-                    <table style={S.table}>
+                    {/* Page 2: Bank + Signatory */}
+                    <tr className="bank-section-row" style={{ pageBreakBefore: "always", breakBefore: "page" }}>
+                        <td style={{ paddingTop: 10 }}>
+                            <table style={{ ...S.table, pageBreakInside: "avoid", breakInside: "avoid" }}>
                         <colgroup>
                             <col style={{ width: "50%" }} />
                             <col style={{ width: "50%" }} />
@@ -349,16 +397,25 @@ function InvoicePrintTemplate({ inv, addr, items, qrUrl, signUrl, digitalSignUrl
                     <div style={{ textAlign: "left", fontSize: 10, marginTop: 4 }}>
                         This is a system generated invoice //
                     </div>
-                </div>
+                        </td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>
+                            <div className="footer-space" />
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
 
-                {/* Page 2 Footer */}
-                <div style={{ textAlign: "center", fontSize: 11, paddingTop: 8, borderTop: "1px solid #000", position: "absolute", bottom: 0, left: 0, right: 0 }}>
-                    <div style={{ fontWeight: "bold" }}>
-                        Plot No.141 C, Electronic Complex, Pardeshipura, Indore-452010 (INDIA) Ph. +91-4787555 (30 Lines), 4046055,4048055
-                    </div>
-                    <div>
-                        Email : contact@kailtech.net,calibration@kailtech.net, Web: www.kailtech.net, CIN-U73100MP2006PTC019006
-                    </div>
+            {/* Single Fixed Address Footer (repeats on every printed sheet) */}
+            <div className="print-footer">
+                <div style={{ fontWeight: "bold" }}>
+                    Plot No.141 C, Electronic Complex, Pardeshipura, Indore-452010 (INDIA) Ph. +91-4787555 (30 Lines), 4046055,4048055
+                </div>
+                <div>
+                    Email : contact@kailtech.net,calibration@kailtech.net, Web: www.kailtech.net, CIN-U73100MP2006PTC019006
                 </div>
             </div>
         </div>
@@ -381,15 +438,27 @@ export function printCalibrationInvoice(templateProps, withLH, logoSrc, pageTitl
   <title>${safeTitle}</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    @page { size: A4; margin: 0; }
-    @page :first { margin-top: 0; }
+    @page { size: A4; margin: ${withLH ? '13mm 10mm 15mm 10mm' : '20mm 10mm 15mm 10mm'}; }
+    @page :first { margin-top: ${withLH ? '13mm' : '20mm'}; }
     body  { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #111; background: #f5f5f5; }
     @media print {
       #toolbar { display: none !important; }
       body { background: #fff; }
-      .invoice-wrap { box-shadow: none; margin: 0; padding: 10mm; padding-bottom: 5mm; }
+      .invoice-wrap { box-shadow: none; margin: 0; padding: 0; }
+      .invoice-wrap > div { padding: 0 !important; }
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; break-inside: avoid; page-break-after: auto; }
+      .page-frame { margin-bottom: 0; }
+      .page-frame > thead { display: table-header-group; break-inside: avoid; page-break-inside: avoid; }
+      .page-frame > tfoot { display: table-footer-group; break-inside: avoid; page-break-inside: avoid; }
+      .page-frame > thead > tr,
+      .page-frame > tbody > tr,
+      .page-frame > tfoot > tr { page-break-inside: auto; break-inside: auto; }
+      .page-frame > thead > tr > td,
+      .page-frame > tbody > tr > td,
+      .page-frame > tfoot > tr > td { border: none; padding: 0; overflow: visible; }
+      .footer-space { height: 15mm; }
+      .print-footer { position: fixed; bottom: 0; left: 0; right: 0; margin-top: 0 !important; background: #fff; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     /* Toolbar */
@@ -421,6 +490,12 @@ export function printCalibrationInvoice(templateProps, withLH, logoSrc, pageTitl
     td.right  { text-align: right; }
     td.center { text-align: center; }
     td.nob    { border: none; }
+    .page-frame, .page-frame > thead, .page-frame > tbody, .page-frame > tfoot { margin-bottom: 0; }
+    .page-frame > thead > tr > td,
+    .page-frame > tbody > tr > td,
+    .page-frame > tfoot > tr > td { border: none; padding: 0; overflow: visible; }
+    .footer-space { height: 0; }
+    .print-footer { text-align: center; font-size: 11px; padding-top: 8px; border-top: 1px solid #000; margin-top: 12px; }
   </style>
 </head>
 <body>
@@ -435,6 +510,23 @@ export function printCalibrationInvoice(templateProps, withLH, logoSrc, pageTitl
   <div class="invoice-wrap">
     ${bodyHtml}
   </div>
+  <script>
+    (function () {
+      function adjustPageBreak() {
+        var p1 = document.querySelector('.page-1-body');
+        var bank = document.querySelector('.bank-section-row');
+        if (p1 && bank) {
+          var threshold = ${withLH ? 860 : 780};
+          if (p1.getBoundingClientRect().height > threshold) {
+            bank.style.pageBreakBefore = 'auto';
+            bank.style.breakBefore = 'auto';
+          }
+        }
+      }
+      adjustPageBreak();
+      window.addEventListener('beforeprint', adjustPageBreak);
+    })();
+  </script>
 </body>
 </html>`;
 

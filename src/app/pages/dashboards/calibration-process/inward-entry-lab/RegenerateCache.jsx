@@ -22,9 +22,10 @@ export default function RegenerateCacheCopy() {
         );
 
         if (response.data && response.data.certificate) {
-          // Replace single slashes in the path with double slashes (//) to bypass cache
-          // (matching any slash not preceded by : or / to preserve https://)
-          const bypassedUrl = response.data.certificate.replace(new RegExp("([^:/])/", "g"), "$1//");
+          // Append timestamp query parameter to bypass browser/proxy cache reliably
+          const certUrl = response.data.certificate;
+          const sep = certUrl.includes("?") ? "&" : "?";
+          const bypassedUrl = `${certUrl}${sep}t=${Date.now()}`;
           
           window.open(bypassedUrl, "_blank", "noopener,noreferrer");
         } else {

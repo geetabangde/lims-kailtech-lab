@@ -8,9 +8,17 @@ import { saveDispatch, getDispatches, getQuotationUploads } from "./lifecycleApi
 
 const CHANNELS = ["Email", "WhatsApp", "Hand", "Courier", "Other"];
 
+// 09-Dec-2026 (Ruby): signature with the complete company name, address, phone numbers and e-mail
+// (same details as the quotation letterhead / Company Details master).
+const COMPANY_SIGNATURE =
+  "Kailtech Test And Research Centre Pvt. Ltd.\n" +
+  "Plot No. 141-C, Electronic Complex, Industrial Area, Indore - 452010 (M.P.), India\n" +
+  "Phone: +91-731-4787555 (30 lines), +91-731-4046055, +91-731-4048055\n" +
+  "Email: contact@kailtech.net | Website: www.kailtech.net";
+
 const defaultMessage = (customerName, quotationNo) =>
   `Dear ${customerName || "Sir/Madam"},\n\nGreetings from Kailtech.\n\nPlease find attached our quotation ${quotationNo || ""} as discussed. ` +
-  `Kindly review it and let us know if you need any clarification.\n\nWe look forward to your confirmation.\n\nRegards,\nKailtech Test & Research Centre`;
+  `Kindly review it and let us know if you need any clarification.\n\nWe look forward to your confirmation.\n\nRegards,\n${COMPANY_SIGNATURE}`;
 
 // Sends the quotation by e-mail (real send) or records how/when it was dispatched (WhatsApp / Hand / Courier / Other),
 // and shows the dispatch history. type: "calibration" | "testing"

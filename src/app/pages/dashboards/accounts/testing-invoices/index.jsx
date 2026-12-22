@@ -19,7 +19,9 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { pendingFromUrl, filterPendingRows } from "utils/cardFilter"; // 07-Dec-2026 dashboard card filter
+import { CardFilterNote } from "components/shared/CardFilterNote";
 import { useNavigate } from "react-router";
 import axios from "utils/axios";
 import { toast } from "sonner";
@@ -91,8 +93,12 @@ export default function TestingInvoiceList() {
 
   const [autoResetPageIndex, skipAutoResetPageIndex] = useSkipper();
 
+  // 07-Dec-2026: opened from a dashboard card (?pending=1) -> show only the records the card counts
+  const [pendingOnly, setPendingOnly] = useState(pendingFromUrl);
+  const viewData = useMemo(() => (pendingOnly ? filterPendingRows(data, {}) : data), [data, pendingOnly]);
+
   const table = useReactTable({
-    data,
+    data: viewData,
     columns,
     state: {
       globalFilter,
@@ -173,6 +179,17 @@ export default function TestingInvoiceList() {
             "dark:bg-dark-900 fixed inset-0 z-61 bg-white pt-3",
           )}
         >
+          {pendingOnly && (
+            <CardFilterNote
+              shown={viewData.length}
+              total={(data || []).length}
+              label="pending testing invoice(s)"
+              onShowAll={() => {
+                setPendingOnly(false);
+                window.history.replaceState(null, "", window.location.pathname);
+              }}
+            />
+          )}
           <Toolbar table={table} />
 
           <div

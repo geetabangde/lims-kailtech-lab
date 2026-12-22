@@ -8,6 +8,7 @@ import Select from "react-select";
 // Local Imports
 import { Page } from "components/shared/Page";
 import { Card } from "components/ui";
+import { ParameterRates } from "./ParameterRates";
 import {
   FormRow,
   useTestPackageDropdowns,
@@ -217,7 +218,15 @@ function ParameterModal({ packageId, onClose, onAdded }) {
         res.data.status === "true"
       ) {
         toast.success("Parameter added ✅");
-        setForm({ parameter: "", visible: "", priority: "" });
+        // BIS Phase A (10-Dec-2026): optional price of this parameter
+        if (form.rate !== undefined && String(form.rate).trim() !== "") {
+          try {
+            await axios.post("sales/package-parameter-rates", { package: Number(packageId), rates: [{ parameter: Number(form.parameter), rate: form.rate }] });
+          } catch {
+            toast.error("Parameter added, but its price was not saved - set it under Parameter-wise Price");
+          }
+        }
+        setForm({ parameter: "", visible: "", priority: "", rate: "" });
         onAdded();
       } else {
         toast.error(res.data.message ?? "Failed to add parameter");
@@ -310,6 +319,18 @@ function ParameterModal({ packageId, onClose, onAdded }) {
                     setForm((p) => ({ ...p, priority: e.target.value }))
                   }
                   placeholder="Priority"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="dark:text-dark-300 mb-1 block text-sm text-gray-600">Price (Rs) - optional, for parameter-wise (BIS) bills</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.rate ?? ""}
+                  onChange={(e) => setForm((p) => ({ ...p, rate: e.target.value }))}
+                  placeholder="Price"
                   className={inputCls}
                 />
               </div>
@@ -807,6 +828,9 @@ export default function EditTestPackage() {
               </p>
             )}
           </div>
+
+          {/* BIS Phase A (10-Dec-2026): parameter-wise prices of this package (not on Clone - the clone gets its own id first) */}
+          {!isClone && recordId && <ParameterRates key={`rates-${packageParams.length}`} packageId={recordId} />}
 
           {/* ── Submit ── */}
           <div className="mt-6 flex justify-end">

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button, Input, Select } from "components/ui";
 import { Page } from "components/shared/Page";
 import ReactSelect from "react-select";
+import { CustomerMasterExtraFields } from "./CustomerMasterExtraFields";
 
 // Phone and Email dynamic management helpers
 const serializePhoneNumbers = (phoneList) => {
@@ -29,6 +30,9 @@ export default function AddCustomer() {
   const [formData, setFormData] = useState({
     name: "",
     customertype: [],
+    customercategory: "",
+    bd: "",
+    consultant: "",
     modeofpayment: "",
     creditdays: "",
     creditamount: "",
@@ -540,6 +544,8 @@ export default function AddCustomer() {
               <p className="text-red-600 text-sm mt-1">This field is required</p>
             )}
           </div>
+
+          <CustomerMasterExtraFields values={formData} onChange={(k, val) => setFormData((prev) => ({ ...prev, [k]: val }))} />
 
           {/* Payment Mode */}
           <div>

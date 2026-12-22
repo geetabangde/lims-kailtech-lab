@@ -415,15 +415,21 @@ export default function EditTrfStartJob() {
     if (!customerId) return;
     setLoadingCustomer(true);
     try {
-      const [creditRes, addressRes, concernPersonsRes, quotationsRes] = await Promise.all([
+      // 19-Dec-2026 (Alok, TRF 24421): each call may fail on its own without blanking the whole customer section.
+      const settled = await Promise.allSettled([
         axios.get(`/people/get-all-customers?id=${customerId}`),
         axios.get(`/people/get-customers-address/${customerId}`),
         axios.get(`/get-concern-person/${customerId}`),
         axios.get(`/get-quotaion/${customerId}`),
       ]);
+      const [creditRes, addressRes, concernPersonsRes, quotationsRes] = settled.map((x) => (x.status === 'fulfilled' ? x.value : { data: null }));
+      if (settled.some((x) => x.status === 'rejected')) {
+        toast.error('Some customer details could not be loaded - please reload the page if anything looks missing.');
+      }
 
       if (creditRes.data?.data) {
-        const c = creditRes.data.data;
+        // older server answered with the whole customer list - pick this customer; newer server returns just this customer
+        const c = Array.isArray(creditRes.data.data) ? creditRes.data.data.find((x) => String(x.id) === String(customerId)) || {} : creditRes.data.data;
         setCustomerCredit({
           creditdays: c.creditdays,
           creditamount: c.creditamount,

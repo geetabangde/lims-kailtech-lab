@@ -64,7 +64,8 @@ export default function ViewQuotation() {
                 address: q.customeraddress || "",
                 mobile: q.concernpersonmobile || "",
                 email: q.concernpersonemail || "",
-                contact_person: q.contactpersonname || ""
+                contact_person: q.contactpersonname || "",
+                contact_designation: q.concernpersondesignation || "" // 07-Dec-2026
               };
             } else {
               // PHP logic: selectfieldwhere(`customer-address`, "concat(address,',',city,',',pincode)", "customer=$customer and id=$caddress")
@@ -94,6 +95,7 @@ export default function ViewQuotation() {
                   viewData.customer = {
                     ...viewData.customer,
                     contact_person: selectedContact.name || viewData.customer?.contact_person,
+                    contact_designation: selectedContact.designation || "", // 07-Dec-2026
                     mobile: selectedContact.mobile || viewData.customer?.mobile,
                     email: selectedContact.email || viewData.customer?.email
                   };
@@ -254,9 +256,9 @@ export default function ViewQuotation() {
               <div style={{ maxWidth: 450, whiteSpace: "pre-wrap" }}>
                 {customer?.address}
               </div>
+              {/* 07-Dec-2026 (Manish): contact number and e-mail on one line */}
               <div style={{ marginTop: 4 }}>
-                <div>Mobile: {customer?.mobile}</div>
-                <div>Email: {customer?.email}</div>
+                <div>Mobile/ Email: {customer?.mobile || "-"} / {customer?.email || "-"}</div>
               </div>
             </div>
 
@@ -268,13 +270,19 @@ export default function ViewQuotation() {
                     <span key={i}>
                       {i > 0 ? "; " : ""}
                       {c.name}
-                      {c.designation ? ` (${c.designation})` : ""}
+                      {c.designation ? <span style={{ display: "block", fontSize: 12 }}>{c.designation}</span> : null}
                     </span>
                   ))
-                : customer?.contact_person}
+                : (
+                  <>
+                    {customer?.contact_person}
+                    {/* 07-Dec-2026 (Manish): designation on the next line */}
+                    {customer?.contact_designation ? <span style={{ display: "block", fontSize: 12 }}>{customer.contact_designation}</span> : null}
+                  </>
+                )}
               {qContacts.some((c) => c.mobile || c.email) && (
                 <div style={{ fontSize: 12, marginTop: 4 }}>
-                  {qContacts.map((c, i) => (c.mobile || c.email ? <div key={i}>{[c.name, c.mobile && `Mobile: ${c.mobile}`, c.email && `E-mail: ${c.email}`].filter(Boolean).join(" - ")}</div> : null))}
+                  {qContacts.map((c, i) => (c.mobile || c.email ? <div key={i}>{qContacts.length > 1 ? `${c.name} - ` : ""}Mobile/ Email: {c.mobile || "-"} / {c.email || "-"}</div> : null))}
                 </div>
               )}
             </div>

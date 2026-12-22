@@ -2,6 +2,7 @@
 // Route: /dashboards/accounts/calibration-invoice-list/view/:id
 // logic: same approach as testing-invoices (print window + grouping)
 
+import CustomerOnAccountCard from "../CustomerOnAccountCard";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -1099,6 +1100,13 @@ export default function ViewCalibrationInvoice() {
       const dateParts = invoice.approved_on ? invoice.approved_on.split(' ')[0].split('-') : [];
       const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : "";
 
+      // Alankit rejects a buyer Location shorter than 3 characters (error 5002)
+      const buyerLoc = String(invoice._address?.city || invoice._address?.billing_city || "").trim();
+      if (buyerLoc.length < 3) {
+        toast.error("Customer address city is missing or invalid. Please correct the city in the customer address, then generate the E-Invoice again.");
+        return;
+      }
+
       const payload = {
         Version: "1.1",
         TranDtls: {
@@ -1127,7 +1135,7 @@ export default function ViewCalibrationInvoice() {
           LglNm: invoice.customername ? invoice.customername.substring(0, 99) : "",
           Pos: isOutsideIndia ? "96" : (isNaN(Number(statecode)) ? "96" : String(statecode).padStart(2, '0')),
           Addr1: (invoice._address?.address || invoice.address || "").replace(/[\r\n]+/g, ' ').substring(0, 99),
-          Loc: invoice._address?.city || "",
+          Loc: buyerLoc,
           Pin: isOutsideIndia ? 999999 : (() => {
             const rawPin = String(invoice._address?.pincode || "");
             const match = rawPin.match(/\b\d{6}\b/);
@@ -1293,6 +1301,7 @@ export default function ViewCalibrationInvoice() {
   return (
     <Page title="View Invoice">
       <div className="transition-content px-[var(--margin-x)] pb-10">
+        <CustomerOnAccountCard invoiceId={id} className="mb-4" />
         <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
           <button
             onClick={() => handleExport(true)}

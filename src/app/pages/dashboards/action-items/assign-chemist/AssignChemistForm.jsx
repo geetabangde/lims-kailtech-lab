@@ -31,6 +31,7 @@ function getPermissions() {
 function SearchableSelect({ options = [], value, onChange, placeholder = "Select..." }) {
   const [open,   setOpen]   = useState(false);
   const [search, setSearch] = useState("");
+  const [active, setActive] = useState(0); // 19-Dec-2026 (Shaheen): keyboard highlight
   const ref                 = useRef(null);
 
   const selected = options.find((o) => String(o.id) === String(value));
@@ -45,6 +46,16 @@ function SearchableSelect({ options = [], value, onChange, placeholder = "Select
   const filtered = options.filter((o) =>
     o.label.toLowerCase().includes(search.toLowerCase())
   );
+
+  useEffect(() => { setActive(0); }, [search, open]);
+
+  // Down / Up move the highlight, Enter selects it, Esc closes (the list could only be used with the mouse before)
+  const handleKeyDown = (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, Math.max(filtered.length - 1, 0))); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); if (filtered[active]) handleSelect(filtered[active].id); }
+    else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+  };
 
   const handleSelect = (id) => {
     onChange(id);
@@ -100,6 +111,7 @@ function SearchableSelect({ options = [], value, onChange, placeholder = "Select
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={handleKeyDown}
               placeholder="Search..."
               className="w-full rounded-md border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
             />
@@ -110,15 +122,17 @@ function SearchableSelect({ options = [], value, onChange, placeholder = "Select
             {filtered.length === 0 ? (
               <li className="px-4 py-3 text-center text-sm text-gray-400">No results found</li>
             ) : (
-              filtered.map((o) => (
+              filtered.map((o, idx) => (
                 <li
                   key={o.id}
+                  ref={(el) => { if (el && idx === active) el.scrollIntoView({ block: "nearest" }); }}
                   onClick={() => handleSelect(o.id)}
                   className={clsx(
                     "cursor-pointer px-4 py-2 text-sm transition",
                     String(o.id) === String(value)
                       ? "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 font-medium"
-                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700",
+                    idx === active && "ring-1 ring-inset ring-blue-400 bg-gray-100 dark:bg-gray-700"
                   )}
                 >
                   {o.label}
@@ -131,6 +145,14 @@ function SearchableSelect({ options = [], value, onChange, placeholder = "Select
     </div>
   );
 }
+
+// ─── Date picker helpers (click / Enter opens calendar; Tab-in still allows typing) ─
+const openPicker = (e) => {
+  try { e.currentTarget.showPicker?.(); } catch { /* not supported */ }
+};
+const openPickerOnEnter = (e) => {
+  if (e.key === "Enter") { e.preventDefault(); openPicker(e); }
+};
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 export default function AssignChemistDetail() {
@@ -419,13 +441,15 @@ export default function AssignChemistDetail() {
                 className={inputCls} 
                 min={minDate}
                 value={allo} 
+                onClick={openPicker}
+                onKeyDown={openPickerOnEnter}
                 onChange={(e) => handleAlloChange(e.target.value)} 
-                onClick={(e) => e.target.showPicker && e.target.showPicker()}
+               
               />
             </div>
             <div>
               <label className={labelCls}>Due Date</label>
-              <input type="date" className={inputCls} min={allo || minDate} value={dued} onChange={(e) => handleDuedChange(e.target.value)} onClick={(e) => e.target.showPicker && e.target.showPicker()} />
+              <input type="date" className={inputCls} min={allo || minDate} value={dued} onClick={openPicker} onKeyDown={openPickerOnEnter} onChange={(e) => handleDuedChange(e.target.value)} />
             </div>
           </div>
 
@@ -445,18 +469,18 @@ export default function AssignChemistDetail() {
                 <>
                   <div>
                     <label className={labelCls}>Tentative Report Date (Interim)</label>
-                    <input type="date" className={inputCls} min={dayjs().format("YYYY-MM-DD")} value={interimYes} onChange={(e) => setInterimYes(e.target.value)} onClick={(e) => e.target.showPicker && e.target.showPicker()} />
+                    <input type="date" className={inputCls} min={dayjs().format("YYYY-MM-DD")} value={interimYes} onClick={openPicker} onKeyDown={openPickerOnEnter} onChange={(e) => setInterimYes(e.target.value)} />
                   </div>
                   <div>
                     <label className={labelCls}>Tentative Report Date (Longterm)</label>
-                    <input type="date" className={inputCls} min={dayjs().format("YYYY-MM-DD")} value={longterm} onChange={(e) => setLongterm(e.target.value)} onClick={(e) => e.target.showPicker && e.target.showPicker()} />
+                    <input type="date" className={inputCls} min={dayjs().format("YYYY-MM-DD")} value={longterm} onClick={openPicker} onKeyDown={openPickerOnEnter} onChange={(e) => setLongterm(e.target.value)} />
                   </div>
                 </>
               )}
               {longTermTest === "no" && (
                 <div>
                   <label className={labelCls}>Tentative Report Date</label>
-                  <input type="date" className={inputCls} min={dayjs().format("YYYY-MM-DD")} value={interimNo} onChange={(e) => setInterimNo(e.target.value)} onClick={(e) => e.target.showPicker && e.target.showPicker()} />
+                  <input type="date" className={inputCls} min={dayjs().format("YYYY-MM-DD")} value={interimNo} onClick={openPicker} onKeyDown={openPickerOnEnter} onChange={(e) => setInterimNo(e.target.value)} />
                 </div>
               )}
             </div>
@@ -512,8 +536,10 @@ export default function AssignChemistDetail() {
                           className={inputCls + " min-w-[140px]"}
                           min={minDate}
                           value={row.allotmentdate}
+                          onClick={openPicker}
+                          onKeyDown={openPickerOnEnter}
                           onChange={(e) => updateRow(index, "allotmentdate", e.target.value)}
-                          onClick={(e) => e.target.showPicker && e.target.showPicker()}
+                         
                         />
                       </td>
                       <td className="px-4 py-2">
@@ -522,8 +548,10 @@ export default function AssignChemistDetail() {
                           className={inputCls + " min-w-[140px]"}
                           min={row.allotmentdate || minDate}
                           value={row.duedate}
+                          onClick={openPicker}
+                          onKeyDown={openPickerOnEnter}
                           onChange={(e) => updateRow(index, "duedate", e.target.value)}
-                          onClick={(e) => e.target.showPicker && e.target.showPicker()}
+                         
                         />
                       </td>
                     </tr>

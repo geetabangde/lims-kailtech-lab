@@ -43,6 +43,12 @@ export default function AddSpecificPrice() {
     package: "",
     price: "",
     currency: "",
+    // 05-Dec-2026: package type, order category, total order value, validity
+    packagetype: "2",
+    ordercategory: "",
+    ordervalue: "",
+    validfrom: "",
+    validto: "",
   });
 
   const set = (key, val) => setForm((p) => ({ ...p, [key]: val }));
@@ -86,7 +92,7 @@ export default function AddSpecificPrice() {
 
     const loadPackages = async () => {
       try {
-        const res = await axios.get(`/testing/get-package-list?pid=${form.product}&type=2`);
+        const res = await axios.get(`/testing/get-package-list?pid=${form.product}&type=${form.packagetype || 2}`);
         if (res.data.status && Array.isArray(res.data.data)) {
           setPackages(res.data.data);
         } else {
@@ -97,7 +103,7 @@ export default function AddSpecificPrice() {
       }
     };
     loadPackages();
-  }, [form.product]);
+  }, [form.product, form.packagetype]);
 
   const handleSubmit = async () => {
     // Validation
@@ -106,6 +112,8 @@ export default function AddSpecificPrice() {
     if (!form.package) return toast.error("Please select a test package");
     if (!form.price) return toast.error("Please enter a rate");
     if (!form.currency) return toast.error("Please select a currency");
+    if (!form.ordercategory) return toast.error("Please select the order category");
+    if (form.validfrom && form.validto && form.validto < form.validfrom) return toast.error("Valid till date must be on or after the start date");
 
     setSubmitting(true);
     try {
@@ -118,7 +126,12 @@ export default function AddSpecificPrice() {
         customer: Number(form.customer),
         price: Number(form.price),
         currency: Number(form.currency),
-        employee_id: Number(employeeId)
+        employee_id: Number(employeeId),
+        packagetype: Number(form.packagetype) || null,
+        ordercategory: form.ordercategory || null,
+        ordervalue: form.ordervalue === "" ? null : Number(form.ordervalue),
+        validfrom: form.validfrom || null,
+        validto: form.validto || null,
       };
 
       const res = await axios.post("/sales/add-special-price", payload);
@@ -193,6 +206,15 @@ export default function AddSpecificPrice() {
               />
             </FormRow>
 
+            {/* Package type (05-Dec-2026) */}
+            <FormRow label="Package Type" required>
+              <select value={form.packagetype} onChange={(e) => { set("packagetype", e.target.value); set("package", ""); }} className={inputCls}>
+                <option value="1">NABL</option>
+                <option value="3">QAI</option>
+                <option value="2">NO</option>
+              </select>
+            </FormRow>
+
             {/* Package */}
             <FormRow label="Test Package Name" required>
               <Select
@@ -215,6 +237,25 @@ export default function AddSpecificPrice() {
                 placeholder="Enter special rate"
                 className={inputCls}
               />
+            </FormRow>
+
+            {/* Order category / value / validity (05-Dec-2026) */}
+            <FormRow label="Order Category" required>
+              <select value={form.ordercategory} onChange={(e) => set("ordercategory", e.target.value)} className={inputCls}>
+                <option value="">Select...</option>
+                <option value="ARC">ARC</option>
+                <option value="Open Order">Open Order</option>
+                <option value="Special rates">Special rates</option>
+              </select>
+            </FormRow>
+            <FormRow label="Total Value of Order">
+              <input type="number" min="0" value={form.ordervalue} onChange={(e) => set("ordervalue", e.target.value)} placeholder="Total order value" className={inputCls} />
+            </FormRow>
+            <FormRow label="Valid From (start date)">
+              <input type="date" value={form.validfrom} onChange={(e) => set("validfrom", e.target.value)} className={inputCls} />
+            </FormRow>
+            <FormRow label="Valid Till (end date)">
+              <input type="date" value={form.validto} min={form.validfrom || undefined} onChange={(e) => set("validto", e.target.value)} className={inputCls} />
             </FormRow>
 
             {/* Currency */}

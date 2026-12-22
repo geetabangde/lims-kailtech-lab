@@ -10,32 +10,19 @@ import { EllipsisHorizontalIcon } from "@heroicons/react/20/solid";
 import {
   ArrowUpTrayIcon,
   PrinterIcon,
-  TrashIcon,
 } from "@heroicons/react/24/outline";
 import clsx from "clsx";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { CiViewTable } from "react-icons/ci";
 import PropTypes from "prop-types";
 
 // Local Imports
-import { Button, GhostSpinner } from "components/ui";
+import { Button } from "components/ui";
 
 // ----------------------------------------------------------------------
 
 export function SelectedRowsActions({ table }) {
-  const [deleteLoading, setDeleteLoading] = useState(false);
-
   const selectedRows = table.getSelectedRowModel().rows;
-
-  const handleDeleteRows = () => {
-    if (selectedRows.length > 0) {
-      setDeleteLoading(true);
-      setTimeout(() => {
-        table.options.meta?.deleteRows(selectedRows);
-        setDeleteLoading(false);
-      }, 1000);
-    }
-  };
 
   return (
     <Transition
@@ -59,24 +46,6 @@ export function SelectedRowsActions({ table }) {
               </span>
             </p>
             <div className="flex space-x-1.5 ">
-              <Button
-                onClick={handleDeleteRows}
-                className="w-7 gap-1.5 rounded-full px-3 py-1.5 text-xs-plus sm:w-auto sm:rounded-sm "
-                color="error"
-                disabled={deleteLoading || selectedRows.length <= 0}
-              >
-                {deleteLoading ? (
-                  <div className="flex size-4 items-center justify-center">
-                    <GhostSpinner
-                      className="size-3.5 shrink-0 border-2"
-                      variant="soft"
-                    />
-                  </div>
-                ) : (
-                  <TrashIcon className="size-4 shrink-0" />
-                )}
-                <span className="max-sm:hidden">Delete</span>
-              </Button>
               <Button className="w-7 gap-1.5 rounded-full px-3 py-1.5 text-xs-plus sm:w-auto sm:rounded-sm ">
                 <PrinterIcon className="size-4 shrink-0" />
                 <span className="max-sm:hidden">Print</span>

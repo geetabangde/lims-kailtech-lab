@@ -1,6 +1,5 @@
 import clsx from "clsx";
 import PropTypes from "prop-types";
-import { Link } from "react-router-dom";
 import Select from "react-select";
 import { Button } from "components/ui";
 import { DatePicker } from "components/shared/form/Datepicker";
@@ -42,11 +41,13 @@ export function Toolbar({
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           {permissions.includes(94) && (
+            // 10-Dec-2026 (management): direct quotations disabled, same as the sidebar menu (07-Dec);
+            // quotations are made from Sales > Enquiry (Create Quotation). Old route kept, only the button is greyed out.
             <Button
-              component={Link}
-              to="/dashboards/sales/calibration-quotations/add"
+              disabled
               color="info"
-              className="h-9 rounded-md px-4 text-sm font-medium bg-blue-600 text-white hover:bg-blue-700"
+              className="h-9 cursor-not-allowed rounded-md px-4 text-sm font-medium opacity-50"
+              title="Disabled - create the quotation from Sales > Enquiry"
             >
               + Add New Quotation
             </Button>

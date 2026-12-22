@@ -8,6 +8,7 @@ import { Page } from "components/shared/Page";
 import { TopCards, CustSection, PaymentSection, UnbilledGroup } from "./sheetParts";
 import { sheetTitles } from "./sheetUtils";
 import { downloadSheetExcel } from "./sheetXlsx";
+import { MonthPicker } from "../shared/MonthPicker"; // 07-Dec-2026 future months
 
 // Sales Target & Planning - Step 2 (2026-11-30): My Monthly Plan, same 6 sections as management's Excel "Monthly Plan".
 // The salesperson edits his own plan; management (perm 500) can open any salesperson's plan read-only.
@@ -340,10 +341,7 @@ export default function MyPlan() {
                 </select>
               </label>
             )}
-            <label className="text-xs font-semibold text-gray-500">
-              Month
-              <input type="month" className={clsx(inputCls, "mt-1 block")} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-            </label>
+            <MonthPicker value={month} onChange={setMonth} />
             {edit && (
               <button onClick={submit} className="h-9 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
                 {data?.submitted_on ? "Submit again" : "Submit plan"}

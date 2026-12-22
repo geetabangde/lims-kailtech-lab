@@ -65,72 +65,12 @@ export const columns = [
     filterFn: "includesString",
   }),
 
-  // PHP: $n[] = $row['brn']
-  columnHelper.accessor("brn", {
-    id: "brn",
-    header: "BRN",
-    cell: (info) => (
-      <span className="font-mono text-xs text-gray-700 dark:text-gray-300">
-        {info.getValue() ?? "—"}
-      </span>
-    ),
-    filterFn: "includesString",
-  }),
-
-  // PHP: $n[] = $row['ulr']
-  columnHelper.accessor("ulr", {
-    id: "ulr",
-    header: "ULR",
-    cell: (info) => (
-      <span className="font-mono text-xs text-gray-700 dark:text-gray-300">
-        {info.getValue() ?? "—"}
-      </span>
-    ),
-    filterFn: "includesString",
-  }),
-
-  // PHP: $n[] = $row['total']
-  columnHelper.accessor("total", {
-    id: "price",
-    header: "Price",
-    cell: (info) => (
-      <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-        {info.getValue() != null ? `₹${info.getValue()}` : "—"}
-      </span>
-    ),
-    filterFn: "includesString",
-  }),
-
   // PHP: $n[] = $obj->selectfieldwhere("labs", "name", "id='" . $row['department'] . "'")
   columnHelper.accessor("department_name", {
     id: "department",
     header: "Department",
     cell: (info) => (
       <span className="text-xs text-gray-700 dark:text-gray-300">
-        {info.getValue() ?? "—"}
-      </span>
-    ),
-    filterFn: "includesString",
-  }),
-
-  // PHP: if(in_array(389, $permissions)) $n[] = customertypes name
-  columnHelper.accessor("ctype_name", {
-    id: "customer_type",
-    header: () => <div className="text-center leading-tight">Customer <br /> Type</div>,
-    cell: (info) => (
-      <span className="block max-w-[120px] whitespace-normal text-xs leading-tight text-gray-700 dark:text-gray-300">
-        {info.getValue() ?? "—"}
-      </span>
-    ),
-    filterFn: "includesString",
-  }),
-
-  // PHP: if(in_array(390, $permissions)) $n[] = specificpurposes name
-  columnHelper.accessor("specificpurpose_name", {
-    id: "specific_purpose",
-    header: () => <div className="text-center leading-tight">Specific <br /> Purpose</div>,
-    cell: (info) => (
-      <span className="block max-w-[120px] whitespace-normal text-xs leading-tight text-gray-700 dark:text-gray-300">
         {info.getValue() ?? "—"}
       </span>
     ),

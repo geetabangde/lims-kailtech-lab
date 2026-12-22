@@ -49,6 +49,12 @@ export default function SpecificPriceList() {
         package: row.package_name || "",
         customer: row.customer_name || "",
         price: row.price || "",
+        // 05-Dec-2026: new price list fields
+        packagetype: { 1: "NABL", 2: "NO", 3: "QAI" }[Number(row.packagetype)] || "-",
+        ordercategory: row.ordercategory || "-",
+        ordervalue: row.ordervalue,
+        validfrom: row.validfrom,
+        validto: row.validto,
       }));
       
       setTableData(rows);
@@ -122,6 +128,12 @@ export default function SpecificPriceList() {
       ),
     },
     {
+      accessorKey: "packagetype",
+      header: "Package Type",
+      size: 110,
+      cell: (info) => <span className="text-sm text-gray-600 dark:text-dark-300">{info.getValue()}</span>,
+    },
+    {
       accessorKey: "package",
       header: "Package",
       size: 250,
@@ -150,6 +162,39 @@ export default function SpecificPriceList() {
           ₹{parseFloat(info.getValue() || 0).toLocaleString("en-IN")}
         </span>
       ),
+    },
+    {
+      accessorKey: "ordercategory",
+      header: "Order Category",
+      size: 130,
+      cell: (info) => <span className="text-sm text-gray-600 dark:text-dark-300 whitespace-nowrap">{info.getValue()}</span>,
+    },
+    {
+      accessorKey: "ordervalue",
+      header: "Total Value of Order",
+      size: 140,
+      cell: (info) => {
+        const v = info.getValue();
+        return <span className="text-sm text-gray-600 dark:text-dark-300 whitespace-nowrap">{v === null || v === undefined || v === "" ? "-" : `₹${parseFloat(v).toLocaleString("en-IN")}`}</span>;
+      },
+    },
+    {
+      accessorKey: "validfrom",
+      header: "Valid From",
+      size: 120,
+      cell: (info) => {
+        const v = info.getValue();
+        return <span className="text-sm text-gray-600 dark:text-dark-300 whitespace-nowrap">{v ? String(v).slice(0, 10).split("-").reverse().join("/") : "-"}</span>;
+      },
+    },
+    {
+      accessorKey: "validto",
+      header: "Valid To",
+      size: 120,
+      cell: (info) => {
+        const v = info.getValue();
+        return <span className="text-sm text-gray-600 dark:text-dark-300 whitespace-nowrap">{v ? String(v).slice(0, 10).split("-").reverse().join("/") : "-"}</span>;
+      },
     },
     {
       id: "delete",

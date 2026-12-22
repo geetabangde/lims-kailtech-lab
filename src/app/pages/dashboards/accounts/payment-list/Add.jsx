@@ -10,6 +10,7 @@ import dayjs from "dayjs";
 import { Page } from "components/shared/Page";
 import { Card } from "components/ui";
 import { DatePicker } from "components/shared/form/Datepicker";
+import CustomerOnAccountCard from "../CustomerOnAccountCard";
 
 // ----------------------------------------------------------------------
 
@@ -83,7 +84,9 @@ export default function AddPayment() {
   }, [navigate, permissions]);
 
   // ?advance=Yes → advance / suspense payment mode
-  const isAdvance = searchParams.has("advance");
+  // ?onaccount=Yes → money from a known customer that is not against any bill (same entry style as advance)
+  const isOnAccount = searchParams.has("onaccount");
+  const isAdvance = searchParams.has("advance") || isOnAccount;
 
   const [customers, setCustomers] = useState([]);
   const [bdList, setBdList] = useState([]);
@@ -142,10 +145,10 @@ export default function AddPayment() {
 
   // Options for react-select
   const customerOptions = useMemo(() => {
-    const defaultOption = { value: "", label: isAdvance ? "Suspense" : "Select Customer" };
+    const defaultOption = { value: "", label: isAdvance && !isOnAccount ? "Suspense" : "Select Customer" };
     const list = customers.map(c => ({ value: c.id, label: c.name }));
     return [defaultOption, ...list];
-  }, [customers, isAdvance]);
+  }, [customers, isAdvance, isOnAccount]);
 
   const bdOptions = useMemo(() => {
     return bdList.map(b => ({ value: b.id, label: `${b.firstname} ${b.lastname}` }));
@@ -206,8 +209,8 @@ export default function AddPayment() {
 
   // Advance mode: load on mount immediately (no customer needed)
   useEffect(() => {
-    if (isAdvance) fetchPendingInvoices("");
-  }, [isAdvance, fetchPendingInvoices]);
+    if (isAdvance && !isOnAccount) fetchPendingInvoices("");
+  }, [isAdvance, isOnAccount, fetchPendingInvoices]);
 
   // ── Handlers ────────────────────────────────────────────────────────────
   const handleChange = (key, value) =>
@@ -215,7 +218,7 @@ export default function AddPayment() {
 
   const handleCustomerChange = (value) => {
     handleChange("customerid", value);
-    fetchPendingInvoices(value);
+    if (!isOnAccount) fetchPendingInvoices(value);
   };
 
   // Normal mode: per-invoice row change
@@ -279,6 +282,15 @@ export default function AddPayment() {
     }
     if (!form.bd) {
       toast.error("Please select the BD (salesperson) for this payment");
+      return;
+    }
+
+    if (isOnAccount && !form.customerid) {
+      toast.error("Please select the customer");
+      return;
+    }
+    if (isOnAccount && !(finalPaymentAmount > 0 || finalTds > 0)) {
+      toast.error("Please enter the received amount");
       return;
     }
 
@@ -378,7 +390,7 @@ export default function AddPayment() {
             Add New Payment
             {isAdvance && (
               <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                Advance / Suspense
+                {isOnAccount ? "On Account" : "Advance / Suspense"}
               </span>
             )}
           </h2>
@@ -398,7 +410,7 @@ export default function AddPayment() {
                 value={customerOptions.find(o => o.value === form.customerid) || null}
                 onChange={(opt) => handleCustomerChange(opt ? opt.value : "")}
                 options={customerOptions}
-                placeholder={isAdvance ? "Suspense" : "Select Customer"}
+                placeholder={isAdvance && !isOnAccount ? "Suspense" : "Select Customer"}
                 isClearable
                 styles={customSelectStyles}
               />
@@ -552,8 +564,11 @@ export default function AddPayment() {
             </FormRow>
           </div>
 
+          {/* On account money already received from this customer vs its open bills */}
+          <CustomerOnAccountCard customerId={form.customerid} className="mt-5" />
+
           {/* ── Pending Invoices Table (both modes) ── */}
-          <div className="mt-6">
+          <div className={isOnAccount ? "hidden" : "mt-6"}>
             <h3 className="dark:text-dark-200 mb-3 text-sm font-semibold text-gray-700">
               Pending Invoices
             </h3>

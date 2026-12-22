@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
+import { MonthPicker } from "../shared/MonthPicker"; // 07-Dec-2026 future months
 
 // Sales Target & Planning - Step 1 (2026-11-30): Target vs Actual. Management sees the whole team, a salesperson only himself.
 // Sales achieved = invoiced value before GST (line-wise to each job's salesperson); Collection = payments received.
@@ -113,7 +114,9 @@ export default function TargetVsActual() {
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState(null); // {bd_id, name, kind}
   const [rows, setRows] = useState({ loading: false, data: [], total: 0 });
-  const [openBd, setOpenBd] = useState(null); // one salesperson breakdown open at a time
+  // 18-Dec-2026: opened from a name on the Personal dashboard card (?bd=ID) -> this page shows only that salesperson (no other BDs)
+  const [onlyBd] = useState(() => Number(new URLSearchParams(window.location.search).get("bd")) || null);
+  const [openBd, setOpenBd] = useState(() => Number(new URLSearchParams(window.location.search).get("bd")) || null); // one salesperson breakdown open at a time
 
   const load = useCallback(async () => {
     try {
@@ -132,6 +135,12 @@ export default function TargetVsActual() {
     load();
   }, [load]);
 
+  // opened from the Personal dashboard (?bd=ID): bring that salesperson's row (already expanded) into view
+  useEffect(() => {
+    if (data && openBd) document.getElementById(`bd-row-${openBd}`)?.scrollIntoView({ block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
   useEffect(() => {
     if (!detail) return undefined;
     let live = true;
@@ -149,8 +158,9 @@ export default function TargetVsActual() {
     };
   }, [detail, month]);
 
-  const list = data?.data || [];
-  const t = data?.totals;
+  const list = (data?.data || []).filter((r) => !onlyBd || Number(r.bd_id) === onlyBd);
+  const t = onlyBd ? list[0] || null : data?.totals;
+  const unassigned = onlyBd ? null : data?.unassigned;
   const manage = !!data?.can_manage;
   const th = "px-3 py-2.5";
   const num = "px-3 py-2 text-right whitespace-nowrap";
@@ -188,7 +198,7 @@ export default function TargetVsActual() {
         (r) => `<tr><td>${esc(r.name)}</td><td>${r.has_target ? inr(r.sales_target) : "-"}</td><td>${inr(r.sales_planned)}</td><td>${inr(r.sales_achieved)}</td><td>${r.has_target ? inr(r.sales_shortfall) : "-"}</td><td class="${r.sales_pace || ""}">${p(r.sales_percent)}</td><td>${inr(r.unplanned)}</td><td>${r.has_target ? inr(r.payment_target) : "-"}</td><td>${inr(r.payment_planned)}</td><td>${inr(r.payment_achieved)}</td><td>${r.has_target ? inr(r.payment_shortfall) : "-"}</td><td class="${r.payment_pace || ""}">${p(r.payment_percent)}</td><td>${r.plan_submitted_on ? dayjs(r.plan_submitted_on).format("DD/MM") : "no"}</td></tr>`,
       )
       .join("");
-    const un = data?.unassigned ? `<tr class="un"><td>Unassigned</td><td></td><td></td><td>${inr(data.unassigned.sales_achieved)}</td><td></td><td></td><td></td><td></td><td></td><td>${inr(data.unassigned.payment_achieved)}</td><td></td><td></td><td></td></tr>` : "";
+    const un = unassigned ? `<tr class="un"><td>Unassigned</td><td></td><td></td><td>${inr(unassigned.sales_achieved)}</td><td></td><td></td><td></td><td></td><td></td><td>${inr(unassigned.payment_achieved)}</td><td></td><td></td><td></td></tr>` : "";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Target vs Actual ${month}</title><style>
       body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
       table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:right}th{background:#e5e7eb}
@@ -219,7 +229,7 @@ export default function TargetVsActual() {
         .map(esc)
         .join(","),
     );
-    if (data?.unassigned) lines.push([esc("Unassigned"), "", "", esc(data.unassigned.sales_achieved), "", "", "", "", esc(data.unassigned.payment_achieved), "", "", ""].join(","));
+    if (unassigned) lines.push([esc("Unassigned"), "", "", esc(unassigned.sales_achieved), "", "", "", "", esc(unassigned.payment_achieved), "", "", ""].join(","));
     const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -232,28 +242,21 @@ export default function TargetVsActual() {
       <div className="transition-content px-[var(--margin-x)] pb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 pt-4">
           <div>
-            <h1 className="text-xl font-bold text-gray-800 dark:text-dark-50">Target vs Actual</h1>
+            <h1 className="text-xl font-bold text-gray-800 dark:text-dark-50">Target vs Actual{onlyBd && list[0] ? ` - ${list[0].name}` : ""}</h1>
+            {onlyBd && manage && (<Link to="/dashboards/sales/target-vs-actual" className="text-xs font-medium text-primary-600 hover:underline">Show all salespersons</Link>)}
             <p className="text-xs text-gray-500">
               Sales = invoiced value before GST, credited to the salesperson of each job. Collection = payments received. Click a figure to see the
               invoices / payments behind it.
             </p>
           </div>
           <div className="flex items-end gap-3">
-            <label className="text-xs font-semibold text-gray-500">
-              Month
-              <input
-                type="month"
-                className="mt-1 block h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 dark:border-dark-500 dark:bg-dark-800 dark:text-dark-100"
-                value={month}
-                onChange={(e) => e.target.value && setMonth(e.target.value)}
-              />
-            </label>
-            {manage && (
+            <MonthPicker value={month} onChange={setMonth} />
+            {manage && !onlyBd && (
               <Link to="/dashboards/sales/sales-targets" className="flex h-9 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
                 Set targets
               </Link>
             )}
-            {manage && (
+            {manage && !onlyBd && (
               <button onClick={sendReminders} disabled={!list.length || sending} className="h-9 rounded-lg border border-amber-400 bg-amber-50 px-4 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
                 {sending ? "Sending..." : "Send reminders"}
               </button>
@@ -347,7 +350,7 @@ export default function TargetVsActual() {
               ) : (
                 list.map((r) => (
                   <Fragment key={r.bd_id}>
-                  <tr className={clsx("border-t border-gray-100 dark:border-dark-600", openBd === r.bd_id && "bg-primary-50/60 dark:bg-dark-700")}>
+                  <tr id={`bd-row-${r.bd_id}`} className={clsx("border-t border-gray-100 dark:border-dark-600", openBd === r.bd_id && "bg-primary-50/60 dark:bg-dark-700")}>
                     <td className="px-2 py-2">
                       <button
                         type="button"
@@ -408,27 +411,27 @@ export default function TargetVsActual() {
                   </Fragment>
                 ))
               )}
-              {!loading && data?.unassigned && (
+              {!loading && unassigned && (
                 <tr className="border-t border-gray-100 italic text-gray-500 dark:border-dark-600">
                   <td />
                   <td className="px-3 py-2">Unassigned (no salesperson on the job / payment)</td>
                   <td className={num} colSpan={3} />
                   <td className={num}>
                     <span className={link} onClick={() => open({ bd_id: 0, name: "Unassigned" }, "sales")}>
-                      {inr(data.unassigned.sales_achieved)}
+                      {inr(unassigned.sales_achieved)}
                     </span>
                   </td>
                   <td className={num} colSpan={6} />
                   <td className={num}>
                     <span className={link} onClick={() => open({ bd_id: 0, name: "Unassigned" }, "payment")}>
-                      {inr(data.unassigned.payment_achieved)}
+                      {inr(unassigned.payment_achieved)}
                     </span>
                   </td>
                   <td colSpan={8} />
                 </tr>
               )}
             </tbody>
-            {!loading && list.length > 0 && manage && (
+            {!loading && list.length > 0 && manage && !onlyBd && (
               <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-semibold dark:border-dark-500 dark:bg-dark-700">
                 <tr>
                   <td />

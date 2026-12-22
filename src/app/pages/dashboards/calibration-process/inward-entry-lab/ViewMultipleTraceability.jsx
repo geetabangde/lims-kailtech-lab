@@ -86,7 +86,7 @@ const ViewMultipleTraceability = () => {
     if (loading) {
         return (
             <div className="min-h-screen bg-white">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                <div className="max-w-7xl keep-max-w mx-auto px-4 sm:px-6 lg:px-8 py-8">
                     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
                         <div className="flex h-[60vh] items-center justify-center text-gray-600">
                             <svg className="animate-spin h-6 w-6 mr-2 text-blue-600" viewBox="0 0 24 24">

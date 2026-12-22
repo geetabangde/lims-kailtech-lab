@@ -1,5 +1,6 @@
 // Import Dependencies
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuthContext } from "app/contexts/auth/context";
 import { useLocation } from "react-router";
 
 // Local Imports
@@ -23,6 +24,14 @@ export function Sidebar() {
   const { name, lgAndDown } = useBreakpointsContext();
   const { isExpanded, close } = useSidebarContext();
   const { labs } = useLabsContext();
+  // 05-Dec-2026: rebuild the menu when the logged-in user or the dashboard layout changes (MIS link was stale until a refresh).
+  const { user: authUser } = useAuthContext();
+  const [navTick, setNavTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setNavTick((t) => t + 1);
+    window.addEventListener("dashboard-layout-changed", bump);
+    return () => window.removeEventListener("dashboard-layout-changed", bump);
+  }, []);
 
   const dynamicNavigation = useMemo(() => {
     const permissions = getStoredPermissions();
@@ -37,7 +46,8 @@ export function Sidebar() {
     newNavigation[dashboardsIndex] = updatedDashboards;
 
     return newNavigation;
-  }, [labs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labs, authUser, navTick]);
 
   const initialSegment = useMemo(
     () => dynamicNavigation.find((item) => isRouteActive(item.path, pathname)),

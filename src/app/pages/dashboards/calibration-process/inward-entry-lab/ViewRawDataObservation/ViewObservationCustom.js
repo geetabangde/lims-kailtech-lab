@@ -294,6 +294,11 @@ export const createCustomRows = (dataArray, currentRawdata, observationData) => 
             // UUC reads whole numbers and both readings are whole numbers: a finer master
             // least count on one range (e.g. 0.1) must not print "4.0" beside "5", "9".
             dynamicDecimals = 0;
+          } else if (masterDecimals !== null && uucDecimals !== null && masterDecimals > uucDecimals) {
+            // 15-Dec-2026 (Hydrometer 74586): master is finer than the UUC (balance 0.0001 vs UUC 0.010).
+            // Error must not carry more decimals than the readings / UUC least count show (0.000, -0.010,
+            // not 0.0000, -0.0100). Never exceeds the master least count; never below the UUC least count.
+            dynamicDecimals = Math.min(masterDecimals, Math.max(uucDecimals, getValDecimals(masterRaw), getValDecimals(uucRaw)));
           }
 
           row[layout.errorIdx] = diff.toFixed(dynamicDecimals);

@@ -19,10 +19,18 @@ export const columns = [
     cell: SelectCell,
   }),
 
-  // PHP: Id
+  // 17-Dec-2026: Sr No (position in the list, follows search / sort / page) instead of the database Id
+  columnHelper.display({
+    id: "sr_no",
+    header: "Sr No",
+    cell: (info) => info.table.getPrePaginationRowModel().rows.findIndex((r) => r.id === info.row.id) + 1,
+  }),
+
+  // hidden sort key (newest first); not shown and not in the column menu
   columnHelper.accessor("id", {
     id: "id",
     header: "Id",
+    enableHiding: false,
     cell: (info) => info.getValue(),
   }),
 
@@ -44,13 +52,6 @@ export const columns = [
   columnHelper.accessor("priority_name", {
     id: "priority",
     header: "Priority",
-    cell: (info) => info.getValue(),
-  }),
-
-  // PHP: Indent Type
-  columnHelper.accessor("indentType", {
-    id: "indent_type",
-    header: "Indent Type",
     cell: (info) => info.getValue(),
   }),
 

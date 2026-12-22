@@ -22,6 +22,18 @@ export function MenuItem({ data }) {
 
   const handleMenuItemClick = () => lgAndDown && close();
 
+  // 07-Dec-2026: an item flagged `disabled` in navigation is shown greyed out and cannot be opened
+  if (data.disabled) {
+    return (
+      <div id={id} title="Disabled for now - please make the quotation from the Enquiry" aria-disabled="true" className="text-xs-plus flex cursor-not-allowed select-none items-center px-2 tracking-wide text-gray-400 dark:text-dark-400" style={{ height: "34px" }}>
+        <div className="flex min-w-0 items-center space-x-2">
+          <div className="size-1.5 rounded-full border border-current opacity-50"></div>
+          <span className="truncate">{title}</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <NavLink
       to={path}

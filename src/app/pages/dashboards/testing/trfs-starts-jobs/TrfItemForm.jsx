@@ -126,9 +126,20 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
   const [selectedParams, setSelectedParams] = useState([]);
   const [isSpecialPackage, setIsSpecialPackage] = useState(false);
   const [loadingPkgDetails, setLoadingPkgDetails] = useState(false);
+  // 05-Dec-2026 Testing TRF v2: booked price comes from the work order (Quotation / ARC / Open Order / PO); package price = standard rate
+  const [priceInfo, setPriceInfo] = useState(null);
+  // 17-Dec-2026: "proceed without booked price" request (approved by Ruby madam, permission 502). state: -1 none, 0 pending, 1 approved, 2 rejected
+  const [rateReq, setRateReq] = useState({ id: 0, state: -1, remark: "" });
+  const [rateReason, setRateReason] = useState("");
+  const [rateBusy, setRateBusy] = useState(false);
 
   // ─── Form state ───────────────────────────────────────────────────────────
   const [form, setForm] = useState(INITIAL_FORM);
+  const rateKey = { trf: Number(trfId), package: Number(form.package) || 0, product: Number(form.product) || 0, grade: Number(form.grade) || 0, size: Number(form.size) || 0 };
+  useEffect(() => {
+    if (!isEdit && trfId && form.package && form.product) refreshRate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.package, form.product, form.grade, form.size]);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -410,7 +421,13 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
         const params = toArray(paramRes.data, "parameters");
         setQuantities(qtys);
         setReceived(qtys.map(() => ""));
-        setForm((prev) => ({ ...prev, unitcost: price }));
+        if (Number(priceData.form_version) === 2) {
+          setPriceInfo({ v2: true, source: priceData.price_source || "Standard rate" });
+          setForm((prev) => ({ ...prev, unitcost: price, total: isEdit && prev.total !== "" && prev.total !== undefined ? prev.total : (priceData.booked_price === null || priceData.booked_price === undefined ? "" : priceData.booked_price) }));
+        } else {
+          setPriceInfo(null);
+          setForm((prev) => ({ ...prev, unitcost: price }));
+        }
         setParameters(params);
         setSelectedParams(params.map((p) => p.id));
 
@@ -424,7 +441,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
       finally { setLoadingPkgDetails(false); }
     };
     load();
-  }, [form.package, packages, trfId]);
+  }, [form.package, packages, trfId, isEdit]);
 
 
 
@@ -451,7 +468,6 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
       "grade",
       "size",
       "package",
-      "isok",
       "disposable",
       "condition",
       "specification",
@@ -460,9 +476,9 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
     const errs = {};
     required.forEach((f) => { if (!form[f] && form[f] !== 0) errs[f] = "This is a required field"; });
 
-    // Total Price is compulsory and must be typed by the user (no auto-fill)
+    // Total Price is compulsory and must be typed by the user (no auto-fill) - unless Ruby madam approved "proceed without booked price"
     if (form.total === "" || form.total === null || form.total === undefined || isNaN(Number(form.total))) {
-      errs.total = "Total Price is required";
+      if (isEdit || rateReq.state !== 1) errs.total = "Booked price is required (if the rate is not clear, request approval below)";
     }
 
     // Validate received quantities - at least one must be > 0
@@ -498,7 +514,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
         grade: Number(form.grade),
         size: Number(form.size),
         package: Number(form.package),
-        isok: Number(form.isok),
+        isok: Number(form.isok) || 1,
         sealed: Number(form.sealed),
         disposable: Number(form.disposable),
         condition: Number(form.condition),
@@ -506,6 +522,8 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
         conformity: Number(form.conformity),
         unitcost: Number(form.unitcost),
         total: Number(form.total),
+        ...(!isEdit ? { rate_checked: 1 } : {}),
+        ...(!isEdit && rateReq.state === 1 && !(Number(form.total) > 0) ? { rate_approval_id: rateReq.id } : {}),
         quantities: quantities.map((q) => q.id),
         received: received.map((r) => Number(r) || 0),
         id: Number(trfId),
@@ -531,6 +549,25 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
       setSubmitError(apiMsg);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const refreshRate = async () => {
+    try {
+      const r = await axios.get("/testing/rate-approval/status", { params: rateKey });
+      const q = r.data?.request;
+      setRateReq(q ? { id: q.id, state: q.state, remark: q.remark || "" } : { id: 0, state: -1, remark: "" });
+    } catch { /* ignore */ }
+  };
+  const sendRateRequest = async () => {
+    setRateBusy(true);
+    try {
+      const r = await axios.post("/testing/rate-approval/request", { ...rateKey, reason: rateReason.trim() });
+      setRateReq({ id: r.data?.id || 0, state: r.data?.state ?? 0, remark: "" });
+    } catch (e) {
+      setSubmitError(e?.response?.data?.message || "Could not send the request");
+    } finally {
+      setRateBusy(false);
     }
   };
 
@@ -837,7 +874,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
 
       {/* ════ SECTION 3 — isOk, Sealed, Disposable ════ */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div>
+        <div className="hidden">
           <label className={labelCls}>isOk <span className="text-red-500">*</span></label>
           <select name="isok" className={sCls(errors.isok)} value={form.isok} onChange={handleChange}>
             <option value="">Select</option>
@@ -897,13 +934,14 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <div>
               <label className="block text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide mb-1">
-                Rate / Unit Cost (₹)
+                Package Price (₹)
               </label>
               <input
                 type="number"
                 min="0"
                 step="any"
                 name="unitcost"
+                readOnly={!!priceInfo?.v2}
                 value={form.unitcost ?? ""}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -918,7 +956,7 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
             </div>
             <div>
               <label className="block text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide mb-1">
-                Total Price (₹) <span className="text-red-500">*</span>
+                Booked Price (₹) <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
@@ -937,7 +975,29 @@ export default function TrfItemForm({ trfId, itemId, cloneId, onSuccess, onCance
                 className="w-full border border-green-300 dark:border-green-700 rounded-lg px-3 py-2 text-sm font-bold text-green-800 dark:text-green-200 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
                 placeholder="Enter total price"
               />
+              {priceInfo?.v2 && (
+                <p className="mt-1 text-xs text-green-700 dark:text-green-400">{priceInfo.source === "PO - enter manually" ? "Work order is a PO - please enter the booked price" : <>Taken from: {priceInfo.source}{priceInfo.source === "Standard rate" ? " (no rate found for this work order - check before saving)" : ""}</>}</p>
+              )}
               {errors.total && <p className={errCls}>{errors.total}</p>}
+              {!isEdit && form.package && (form.total === "" || form.total === null || form.total === undefined || !(Number(form.total) > 0)) && (
+                <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+                  <p className="font-semibold">Rate not clear? Proceed without a booked price (needs approval)</p>
+                  {rateReq.state === 1 ? (
+                    <p className="mt-1 font-semibold text-green-700 dark:text-green-300">Approved - you can save this item without a booked price.</p>
+                  ) : rateReq.state === 0 ? (
+                    <div className="mt-1 flex items-center gap-2">
+                      <span>Waiting for approval...</span>
+                      <button type="button" onClick={refreshRate} className="rounded border border-amber-400 px-2 py-0.5 font-medium hover:bg-amber-100">Check status</button>
+                    </div>
+                  ) : (
+                    <div className="mt-1">
+                      {rateReq.state === 2 ? <p className="mb-1 font-semibold text-red-700">Rejected{rateReq.remark ? `: ${rateReq.remark}` : ""}. Enter the booked price or send a new request.</p> : null}
+                      <textarea rows={2} value={rateReason} onChange={(e) => setRateReason(e.target.value)} placeholder="Why is the rate not clear? (required)" className="w-full rounded border border-amber-300 px-2 py-1 text-xs text-gray-800 dark:bg-gray-800 dark:text-gray-100" />
+                      <button type="button" disabled={rateBusy || !rateReason.trim()} onClick={sendRateRequest} className="mt-1 rounded bg-amber-600 px-3 py-1 font-semibold text-white hover:bg-amber-700 disabled:opacity-60">{rateBusy ? "Sending..." : "Request approval"}</button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

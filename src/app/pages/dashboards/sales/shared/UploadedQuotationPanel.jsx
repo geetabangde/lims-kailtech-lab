@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getQuotationUploads, uploadQuotationVersion } from "./lifecycleApi";
 import { JWT_HOST_API } from "configs/auth.config";
 import ModalShell, { btnGhost, btnPrimary, fieldCls } from "./ModalShell";
+import { errorText } from "./UploadQuotationFields";
 
 // Uploaded PDFs live under public/uploads on the server and are served at <host>/public/uploads/... (like the certificate PDFs)
 export const uploadedQuotationUrl = (path) => (path ? `${JWT_HOST_API.replace(/\/api\/?$/, "")}/public/${path}` : null);
@@ -56,7 +57,7 @@ export default function UploadedQuotationPanel({ type, id, quotationNo, canEdit 
       await load();
       if (res.data?.quotationno && res.data.quotationno !== quotationNo) window.location.reload();
     } catch (e) {
-      toast.error(e?.response?.data?.message || "Could not save the new version");
+      toast.error(errorText(e, "Could not save the new version")); // 07-Dec-2026
     } finally {
       setBusy(false);
     }

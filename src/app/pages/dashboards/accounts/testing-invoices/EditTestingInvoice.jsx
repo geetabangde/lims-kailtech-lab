@@ -326,6 +326,14 @@ function PageSpinner() {
 // ─────────────────────────────────────────────────────────────────────────────
 export default function EditTestingInvoice() {
   const { id } = useParams();
+  // BIS Phase B (10-Dec-2026): a BIS parameter-wise bill is locked here (editing would merge its parameter lines back)
+  const [isBis, setIsBis] = useState(false);
+  useEffect(() => {
+    axios
+      .get(`/accounts/bis/invoice/${id}`)
+      .then((r) => setIsBis(!!r.data?.is_bis))
+      .catch(() => setIsBis(false));
+  }, [id]);
   const navigate = useNavigate();
 
   // ── Core state ─────────────────────────────────────────────────────────────
@@ -678,6 +686,7 @@ export default function EditTestingInvoice() {
 
   // ── 5. Submit → POST /accounts/update-testing-invoice ─────────────────────
   const handleSubmit = async () => {
+    if (isBis) return toast.error("This is a BIS parameter-wise bill - it cannot be edited. Cancel it and create it again.");
     if (!customerid) return toast.error("Please select a customer");
     if (!manualMode && !selectedPo) return toast.error("Please select a PO Number");
     if (!manualMode && !selectedInwards.length) return toast.error("Please select at least one Inward Entry");
@@ -1129,11 +1138,16 @@ export default function EditTestingInvoice() {
           </div>
 
           {/* ══ Submit ══ */}
+          {isBis && (
+            <div className="mt-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+              This is a BIS parameter-wise bill. It cannot be edited here - cancel it and create it again to change it.
+            </div>
+          )}
           <div className="mt-6 flex justify-end border-t border-gray-200 pt-4 dark:border-dark-600">
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={saving}
+              disabled={saving || isBis}
               className="inline-flex items-center gap-2 rounded-md bg-green-600 px-6 py-2 text-sm font-semibold text-white shadow hover:bg-green-700 disabled:opacity-60"
             >
               {saving && (

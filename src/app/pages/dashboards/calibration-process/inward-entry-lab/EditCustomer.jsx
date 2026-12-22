@@ -4,6 +4,7 @@ import { Page } from "components/shared/Page";
 import axios from "utils/axios";
 import { toast } from "sonner";
 import { useParams, useSearchParams, useNavigate } from "react-router";
+import Select from "react-select";
 
 export default function EditBillingDetails() {
   const { id } = useParams(); // ✅ inward_id from route
@@ -17,6 +18,11 @@ export default function EditBillingDetails() {
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const customerOptions = customers.map((customer) => ({
+    value: customer.id,
+    label: `${customer.name} (${customer.pnumber})`,
+  }));
 
   useEffect(() => {
     const fetchCustomers = async () => {
@@ -108,19 +114,17 @@ export default function EditBillingDetails() {
             <label className="mb-1 block text-sm font-medium text-gray-700">
               Customer Name
             </label>
-            <select
-              className="w-full border border-gray-300 p-2 rounded focus:outline-none focus:ring focus:border-blue-500"
-              value={selectedCustomer}
-              onChange={(e) => setSelectedCustomer(e.target.value)}
-              required
-            >
-              <option value="">Select Customer</option>
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name} ({customer.pnumber})
-                </option>
-              ))}
-            </select>
+            <Select
+              options={customerOptions}
+              value={customerOptions.find((o) => String(o.value) === String(selectedCustomer)) || null}
+              onChange={(option) => setSelectedCustomer(option ? option.value : "")}
+              placeholder="Search or select customer"
+              isClearable
+              isSearchable
+              isLoading={loading}
+              className="react-select-container"
+              classNamePrefix="react-select"
+            />
           </div>
 
           <Button type="submit" color="primary" disabled={loading}>

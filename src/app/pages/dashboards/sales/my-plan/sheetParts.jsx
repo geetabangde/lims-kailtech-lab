@@ -41,7 +41,9 @@ export function TopCards({ data, month, onJump, expected }) {
     ["Target", hasT ? inr(ms.target) : "no target", VERT.map(([k]) => (vt(k) ? inr(vt(k)) : ""))],
     ["Planned", inr(ms.planned), VERT.map(([k]) => inr(sv.planned?.[k])), ""],
     ["Achieved", inr(ms.achieved), VERT.map(([k]) => inr(sv.achieved?.[k])), ""],
-    ["Achieved %", pctOf(ms.achieved, ms.target), VERT.map(([k]) => pctOf(sv.achieved?.[k], ms.achieved)), ""],
+    // 07-Dec-2026 (user): Achieved % = progress - achieved / target when a target is set, else achieved / planned
+    // (was the share of total billing per type, which the label did not convey)
+    ["Achieved %", pctOf(ms.achieved, hasT && Number(ms.target) ? ms.target : ms.planned), VERT.map(([k]) => pctOf(sv.achieved?.[k], vt(k) || sv.planned?.[k])), ""],
     ["Gap: target - planned", hasT ? inr(ms.target - ms.planned) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.planned?.[k]) || 0)) : "")), ""],
     ["Gap: target - achieved", hasT ? inr(ms.target - ms.achieved) : "", VERT.map(([k]) => (vt(k) ? inr(vt(k) - (Number(sv.achieved?.[k]) || 0)) : "")), ""],
     ["Unplanned billing", inr(s.unplanned), ["", "", ""], ""],

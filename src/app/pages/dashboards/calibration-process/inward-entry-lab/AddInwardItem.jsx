@@ -611,12 +611,17 @@ export default function AddItem() {
               color="primary"
               variant="filled"
               className="px-2 py-1"
-              onClick={() =>
+              onClick={() => {
+                // 19-Dec-2026: an inward entry made without a quotation (quotation id 0) has nothing to open - say so instead of showing an error page
+                if (!sampleEntryByData?.quotationid || Number(sampleEntryByData.quotationid) === 0) {
+                  toast.info("No quotation is linked to this inward entry.");
+                  return;
+                }
                 window.open(
                   `/dashboards/calibration-process/inward-entry-lab/quotation/view/${sampleEntryByData?.quotationid}?caliblocation=${encodeURIComponent(calibLocation)}&calibacc=${encodeURIComponent(calibAcc)}`,
                   "_blank"
-                )
-              }
+                );
+              }}
               disabled={loading}
             >
               {loading ? (
@@ -766,14 +771,15 @@ export default function AddItem() {
       placeholder="Select Instrument"
       options={instrumentList.map((inst) => ({
         value: inst.id,
-        label: `${inst.id} - ${inst.name}`, // 👈 id - name
+        // 19-Dec-2026: on the NABL page the NABL Cube Mould is booked as Industrial Templates (same certificate layout) - say so in the list
+        label: `${inst.id} - ${inst.name}${Number(inst.id) === 225 && calibAcc === "Nabl" ? " (use this for NABL Cube Mould)" : ""}`,
       }))}
       value={
         instrumentList
           .filter((inst) => inst.id === selectedInstrument)
           .map((inst) => ({
             value: inst.id,
-            label: `${inst.id} - ${inst.name}`,
+            label: `${inst.id} - ${inst.name}${Number(inst.id) === 225 && calibAcc === "Nabl" ? " (use this for NABL Cube Mould)" : ""}`,
           }))[0] || null
       }
       onChange={(selected) =>
@@ -1196,6 +1202,11 @@ export default function AddItem() {
                       <tr>
                         <td colSpan="6" className="text-center p-2">
                           No Price Matrix Found
+                          {calibAcc === "Nabl" ? (
+                            <div className="mt-1 text-xs text-gray-500">
+                              This instrument has no NABL price list. For a NABL Cube Mould remove this row and add &quot;Industrial Templates&quot; instead (same certificate layout).
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     )}

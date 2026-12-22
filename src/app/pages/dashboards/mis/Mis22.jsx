@@ -533,8 +533,41 @@ function DocsSection({ r, seeInvoice }) {
   );
 }
 
-function DetailModal({ r, onClose, seeInvoice, isTopLevel, canCustomer, calCustomer, onChanged }) {
-  if (!r) return null;
+function DetailModal({ r: rawRow, onClose, seeInvoice, isTopLevel, canCustomer, calCustomer, onChanged }) {
+  const [lazy, setLazy] = useState(null);
+  const [lazyLoading, setLazyLoading] = useState(false);
+
+  useEffect(() => {
+    if (!rawRow) { setLazy(null); return undefined; }
+    let alive = true;
+    setLazy(null);
+    setLazyLoading(true);
+    axios
+      .get("/mis/row-detail", {
+        params: {
+          type: rawRow.type,
+          ref_id: rawRow.ref_id,
+          lrn: rawRow.lrn,
+          department: rawRow.department,
+          department_original: rawRow.department_original,
+          allocated_to: rawRow.allocated_to,
+          allocation_date: rawRow.allocation_date,
+        },
+      })
+      .then((res) => {
+        if (alive && res.data?.status && res.data?.data) {
+          setLazy(res.data.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setLazyLoading(false);
+      });
+    return () => { alive = false; };
+  }, [rawRow?.type, rawRow?.ref_id, rawRow?.lrn, rawRow?.department]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!rawRow) return null;
+  const r = lazy ? { ...rawRow, ...lazy } : rawRow;
   const isCal = r.type === "Calibration";
   const canSeeConfidential = (canCustomer ?? isTopLevel) || (isCal && calCustomer !== false);
   const isOverdue = Number(r.overdue_days_22) > 0 || r.testing_status === "OVERDUE";
@@ -709,7 +742,11 @@ function DetailModal({ r, onClose, seeInvoice, isTopLevel, canCustomer, calCusto
                     * Payment status is derived from invoice balance and is to be confirmed with Accounts for final decisions.
                   </div>
                 )}
-                <EmailLogDetail logs={r.email_logs} pending={r.email_status === "Pending"} />
+                {lazyLoading && !(r.email_logs && r.email_logs.length) ? (
+                  <div className="mt-2 text-[11px] text-gray-500 italic">Loading e-mail log...</div>
+                ) : (
+                  <EmailLogDetail logs={r.email_logs} pending={r.email_status === "Pending"} />
+                )}
                 <DetailActions r={r} seeInvoice={seeInvoice} onChanged={onChanged} />
               </Section>
             )}
@@ -718,7 +755,11 @@ function DetailModal({ r, onClose, seeInvoice, isTopLevel, canCustomer, calCusto
             {isTopLevel && <DocsSection r={r} seeInvoice={seeInvoice} />}
 
             <Section id="md-history" title="Allotment & Re-allotment History" accent="slate">
-              <TrailDetail r={r} />
+              {lazyLoading && !(r.allotment_trail && r.allotment_trail.length) ? (
+                <div className="text-[11px] text-gray-500 italic">Loading history...</div>
+              ) : (
+                <TrailDetail r={r} />
+              )}
             </Section>
 
             {/* Chain of Custody section removed 2026-11-16 (lab: keep History only); ChainDetail removed */}
@@ -879,7 +920,7 @@ export function EmailLogTab({ endpoint = "/mis/email-log", intro = "Every report
                 <tr onClick={() => setOpenMail(openMail === r.id ? null : r.id)} className={`border-t cursor-pointer hover:bg-blue-50/40 ${r.status === "failed" ? "bg-red-50" : ""}`}>
                   <td className="p-2 whitespace-nowrap">{fmtDate(r.sent_at)}</td>
                   <td className="p-2">{r.sent_by}<div className="text-[10px] text-gray-500">{r.sent_by_role}</div></td>
-                  <td className="p-2">{r.type}{r.kind === "Draft" && <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">DRAFT</span>}</td><td className="p-2 whitespace-nowrap">{r.ref}</td><td className="p-2 max-w-[200px] truncate" title={r.customer}>{r.customer}</td>
+                  <td className="p-2">{r.type}{r.kind === "Draft" && <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">DRAFT</span>}{r.kind === "Lead reminder" && <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">LEAD REMINDER</span>}</td><td className="p-2 whitespace-nowrap">{r.ref}</td><td className="p-2 max-w-[200px] truncate" title={r.customer}>{r.customer}</td>
                   <td className="p-2 max-w-[220px] truncate" title={(r.to || []).join(", ")}>{(r.to || []).join(", ")}</td>
                   <td className="p-2">{r.documents}</td><td className="p-2">{r.invoice_no || "-"}</td>
                   <td className="p-2">{r.mode === "test" ? <span className="text-amber-700 font-semibold">TEST</span> : "LIVE"}</td>
@@ -1403,7 +1444,8 @@ const COLUMNS = (ctx) => [
     w: 90,
     value: () => "Detail",
     render: (r) => (
-      <button
+      <div className="flex flex-col items-stretch gap-1">
+        <button
         type="button"
         onClick={() => ctx.openDetail(r)}
         className="px-3 py-1 rounded bg-[#18457c] text-white hover:bg-[#133763] text-[11px] font-semibold shadow-sm transition-colors whitespace-nowrap flex items-center gap-1"
@@ -1411,7 +1453,18 @@ const COLUMNS = (ctx) => [
       >
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
         Detail
-      </button>
+        </button>
+        {ctx.canEmail && ctx.canEmail(r) ? (
+          <button
+            type="button"
+            onClick={() => ctx.openEmail(r)}
+            className="px-3 py-1 rounded border border-blue-400 bg-blue-200 text-black hover:bg-blue-300 text-[11px] font-semibold shadow-sm transition-colors whitespace-nowrap"
+            title="E-mail the reports of this sample to the customer"
+          >
+            E-mail
+          </button>
+        ) : null}
+      </div>
     ),
   },
 ];
@@ -1450,14 +1503,25 @@ export default function Mis22() {
   const [tab, setTab] = useState("table");
   const [gateCount, setGateCount] = useState(null);
   const [detailRow, setDetailRow] = useState(null);
+  const [emailRow, setEmailRow] = useState(null); // 15-Dec-2026: "E-mail" button under Detail (same dispatch e-mail as Resend)
   const [reopen, setReopen] = useState(null);
   const [mobileShow, setMobileShow] = useState(60); // phone card list: show 60 samples, then "Show more"
 
-  const load = useCallback(async (limOverride, range, typeOverride) => {
+  const load = useCallback(async (limOverride, range, typeOverride, freshOverride = false) => {
     const lim = typeof limOverride === "number" ? limOverride : limit;
     setLoading(true);
     try {
-      const res = await axios.get("/mis/tracker22", { params: { from: range?.from || from, to: range?.to || to, type: typeOverride || type, limit: lim }, timeout: 180000 });
+      const res = await axios.get("/mis/tracker22", {
+        params: {
+          from: range?.from || from,
+          to: range?.to || to,
+          type: typeOverride || type,
+          limit: lim,
+          slim: 1,
+          ...(freshOverride ? { fresh: 1 } : {}),
+        },
+        timeout: 180000,
+      });
       const d = res.data?.data || null;
       setData(d);
       // Auto-lock type to calibration if scope is calibration only
@@ -1511,7 +1575,7 @@ export default function Mis22() {
     setReopen(null);
   }, [allRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cols = useMemo(() => COLUMNS({ openDetail: (r) => setDetailRow(r), seeInvoice, isTopLevel, canCustomer, calCustomer }), [seeInvoice, isTopLevel, canCustomer, calCustomer]);
+  const cols = useMemo(() => COLUMNS({ openDetail: (r) => setDetailRow(r), openEmail: (r) => setEmailRow(r), canEmail: (r) => !!r.authorised_date && (canSendDispatchEmail() || (r.type !== "Calibration" && canSendTestingDispatchEmail())), seeInvoice, isTopLevel, canCustomer, calCustomer }), [seeInvoice, isTopLevel, canCustomer, calCustomer]);
 
   // One row per LRN for Classic card filter rules
   const counted = useMemo(() => {
@@ -2001,7 +2065,7 @@ export default function Mis22() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => load()}
+                  onClick={() => load(undefined, undefined, undefined, true)}
                   disabled={loading}
                   title="Reload the rows for the From / To dates (all other filters apply instantly)"
                   className="h-10 px-6 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
@@ -2205,6 +2269,16 @@ export default function Mis22() {
               </table>
             </div>
 
+            {emailRow && (
+              <SendBatchDispatchModal
+                isOpen
+                onClose={() => setEmailRow(null)}
+                inwardId={emailRow.type === "Calibration" ? Number(emailRow.resend?.inward) : undefined}
+                trfId={emailRow.type !== "Calibration" ? Number(emailRow.resend?.trf) : undefined}
+                onSuccess={() => { setEmailRow(null); load(undefined, undefined, undefined, true); }}
+              />
+            )}
+
             {/* DETAIL MODAL (WHEN A ROW IS SELECTED) */}
             {detailRow && (
               <DetailModal
@@ -2214,7 +2288,7 @@ export default function Mis22() {
                 isTopLevel={isTopLevel}
                 canCustomer={canCustomer}
                 calCustomer={calCustomer}
-                onChanged={(row) => { setReopen({ lrn: row.lrn, type: row.type }); load(); }}
+                onChanged={(row) => { setReopen({ lrn: row.lrn, type: row.type }); load(undefined, undefined, undefined, true); }}
               />
             )}
           </>

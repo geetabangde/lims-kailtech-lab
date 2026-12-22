@@ -28,6 +28,8 @@ import { PaginationSection } from "components/shared/table/PaginationSection";
 import { SelectedRowsActions } from "./SelectedRowsActions";
 import { useThemeContext } from "app/contexts/theme/context";
 import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
+import { useDashboardFilter, DashboardFilterBanner } from "../dashboardFilter";
+import { useLocation } from "react-router";
 
 // ----------------------------------------------------------------------
 
@@ -158,6 +160,7 @@ export default function AssignChemist() {
   }, [canAccessPage, canViewCustomerType, canViewSpecificPurpose]);
 
   // ── Fetch table data ──────────────────────────────────────────────────────
+  const dashSearch = useLocation().search; // re-fetch when the card filter changes / is cleared
   const fetchProducts = useCallback(async () => {
     try {
       if (!canAccessPage) {
@@ -174,9 +177,11 @@ export default function AssignChemist() {
       }
       if (department) params.append("department", department);
 
-      const response = await axios.get(
-        `/actionitem/get-assign-chemists?${params.toString()}`
-      );
+      // 15-Dec-2026: opened from a Department Dashboard card -> the department's list (same call the card used)
+      const dq = new URLSearchParams(window.location.search);
+      const response = dq.get("dept")
+        ? await axios.get("/dashboard/hod/assign-chemist", { params: { dept: dq.get("dept"), period: dq.get("period") || undefined } })
+        : await axios.get(`/actionitem/get-assign-chemists?${params.toString()}`);
 
       if (response.data && Array.isArray(response.data)) {
         setProducts(getLatestFirstProducts(response.data));
@@ -198,7 +203,7 @@ export default function AssignChemist() {
     ctype,
     specificpurpose,
     department,
-  ]);
+  dashSearch,]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -231,8 +236,10 @@ export default function AssignChemist() {
     [canViewCustomerType, canViewSpecificPurpose],
   );
 
+  const dashFilter = useDashboardFilter();
+  const shownProducts = useMemo(() => dashFilter.apply(products), [products, dashFilter]);
   const table = useReactTable({
-    data: products,
+    data: shownProducts,
     columns: permittedColumns,
     state: { globalFilter, sorting, columnFilters, columnVisibility, columnPinning, tableSettings },
     meta: {
@@ -306,6 +313,7 @@ export default function AssignChemist() {
           )}
         >
           <Toolbar table={table} />
+          <DashboardFilterBanner filter={dashFilter} />
 
           <div
             className={clsx(

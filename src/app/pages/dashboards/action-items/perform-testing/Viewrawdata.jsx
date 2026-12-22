@@ -231,7 +231,7 @@ export default function ViewRawData() {
             {/* AAC block (product 195, AAC format only): the 24 entered values as a 3 x 8 sample grid + average, same look as the entry screen */}
             {data.format_type === "GRADING" && data.grading_table ? (
               <div className="max-w-md">
-                <GradingTable table={data.grading_table} mode="result" />
+                <GradingTable table={data.grading_table} mode="raw" />
               </div>
             ) : data.format_type === "AAC" && Array.isArray(data.aac?.columns) ? (
               <div className="space-y-4">
