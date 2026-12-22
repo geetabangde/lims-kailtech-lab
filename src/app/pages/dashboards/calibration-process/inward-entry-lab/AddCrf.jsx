@@ -157,7 +157,11 @@ const AddCrf = () => {
       const { name, value } = e.target;
       setFormData((prev) => ({
         ...prev,
-        [name]: name === 'standard' ? Array.from(e.target.selectedOptions, option => Number(option.value)) : value,
+        [name]: name === 'standard'
+          ? (Array.isArray(value)
+              ? value.map(Number)
+              : Array.from(e.target.selectedOptions || [], option => Number(option.value)))
+          : value,
       }));
       // Clear error for the field when user starts typing
       setErrors((prev) => ({ ...prev, [name]: '' }));
