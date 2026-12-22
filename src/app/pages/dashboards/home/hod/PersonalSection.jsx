@@ -1,6 +1,7 @@
 // Personal dashboard (17-Dec-2026) for Ruby madam, Sushil sir and Anish sir (Accounts). Latest layout (plan PLAN_RUBY_SUSHIL_DASHBOARD_LAYOUT_2026-12-17.md):
 // target card with the BD rows, one table each for billing, payments received and debtors, approvals pending (+ Leave / Invoice / Reports), samples under testing (Ruby / Sushil), Quality placeholder.
 // Every number opens a list built from the same conditions as the number (SrListPage, src=personal) or the page where the work is done.
+import { DuesCard, CollectionCard, TotalSalesCard } from "./OwnerCards";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import dayjs from "dayjs";
@@ -54,19 +55,6 @@ export function PersonalSection() {
   const rows = t?.data || [];
   const tot = t?.totals;
   const periods = [["today", "Today"], ["month", "This month"], ["fy", "Financial year"]];
-  const tb = d?.debtors?.table;
-  const src = d?.debtors?.source; // Accounts-entered figures active (18-Dec-2026)
-  const ageRows = [["d30", "Up to 30 days", 0, 30], ["d60", "31 - 60 days", 31, 60], ["d90", "61 - 90 days", 61, 90], ["d180", "91 - 180 days", 91, 180], ["dmore", "Over 180 days", null, 181]];
-  const ageRange = (k, from, to) => (k === "dmore" ? { from: "2000-01-01", to: dayjs().subtract(to, "day").format("YYYY-MM-DD") } : { from: dayjs().subtract(to, "day").format("YYYY-MM-DD"), to: dayjs().subtract(from, "day").format("YYYY-MM-DD") });
-
-  const debtRow = (label, r, extra, bold) => (
-    <tr key={label} className={bold ? "bg-gray-50 font-semibold dark:bg-dark-800" : ""}>
-      <td className={`${tdCls} text-left`}>{label}</td>
-      <td className={tdCls}><span className="text-base font-bold text-gray-800 dark:text-dark-50">{inr(r?.value)}</span></td>
-      <Num count={r?.count} to={lk("debtors", "fy", extra)} tone="text-red-600" />
-      <td className={tdCls}><span className="text-base font-bold text-amber-600">{Number(r?.customers || 0)}</span></td>
-    </tr>
-  );
 
   return (
     <div className="mb-8 w-full">
@@ -149,39 +137,9 @@ export function PersonalSection() {
           </div>
         </Card>
 
-        <Card title="Debtors - outstanding" hint={src ? `Accounts-entered figures as on ${dayjs(src.as_on).format("DD/MM/YYYY")} for ${src.customers} customers; all other customers live` : "Invoices not yet fully paid - amount, number of invoices, customers"} right={src ? <Link to="/dashboards/accounts/debtor-balances" className="text-xs font-medium text-primary-600 hover:underline">Open Accounts entry</Link> : <Link to={lk("debtors", "fy")} className="text-xs font-medium text-primary-600 hover:underline">Open with filters</Link>}>
-          <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr><th className={`${thCls} text-left`}> </th><th className={thCls}>Amount</th><th className={thCls}>Invoices</th><th className={thCls}>Customers</th></tr>
-              </thead>
-              <tbody>
-                {tb ? (
-                  <>
-                    {debtRow("Total", tb.total, {}, true)}
-                    {debtRow("Testing", tb.testing, { type: "Testing" })}
-                    {debtRow("Calibration", tb.calibration, { type: "Calibration" })}
-                    <tr><td colSpan={4} className="bg-gray-100 px-3 py-1.5 text-left text-xs font-semibold uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">Age wise (by invoice date)</td></tr>
-                    {ageRows.map(([k, label, from, to]) => debtRow(label, tb.age?.[k], ageRange(k, from, to)))}
-                    {src && (
-                      <>
-                        <tr><td colSpan={4} className="bg-gray-100 px-3 py-1.5 text-left text-xs font-semibold uppercase text-gray-700 dark:bg-dark-700 dark:text-dark-100">Accounts-entered balances (corrected customers)</td></tr>
-                        <tr><td className={`${tdCls} text-left`}>Opening balance</td><td className={tdCls} colSpan={3}><span className="text-base font-bold text-gray-800 dark:text-dark-50">{inr(src.opening)}</span></td></tr>
-                        <tr><td className={`${tdCls} text-left`}>Closing balance</td><td className={tdCls} colSpan={3}><span className="text-base font-bold text-gray-800 dark:text-dark-50">{inr(src.closing)}</span></td></tr>
-                      </>
-                    )}
-                    <tr>
-                      <td className={`${tdCls} text-left`}>Invoice wise</td>
-                      <td className={tdCls} colSpan={3}>{src ? <Link to="/dashboards/accounts/debtor-balances" className="text-sm font-medium text-primary-600 hover:underline">Open the Accounts-entered invoice list</Link> : <Link to={lk("debtors", "fy")} className="text-sm font-medium text-primary-600 hover:underline">Open the full list of unpaid invoices</Link>}</td>
-                    </tr>
-                  </>
-                ) : (
-                  <tr><td colSpan={4} className={`${tdCls} text-gray-400`}>Loading...</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <DuesCard tick={tick} />
+        <CollectionCard tick={tick} />
+        <TotalSalesCard tick={tick} />
       </Grid>
       {s.mode === "accounts" ? (
         <div className="mb-6">

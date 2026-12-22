@@ -120,6 +120,24 @@ const protectedRoutes = {
               }),
             },
             {
+              path: "home/hod/dues",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/DuesPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/collection",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/CollectionPage")).default,
+              }),
+            },
+            {
+              path: "home/hod/total-sales",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/TotalSalesPage")).default,
+              }),
+            },
+            {
               path: "home/hod/sales",
               lazy: async () => ({
                 Component: (await import("app/pages/dashboards/home/hod/SalesListPage")).default,

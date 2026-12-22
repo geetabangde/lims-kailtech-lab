@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 import dayjs from "dayjs";
 import { Page } from "components/shared/Page";
+import { DataTable, full } from "./ownerCommon";
 
 const PARTS = { total: "Total", today: "Today", old: "Old (before today)", on_track: "On track", overdue: "Overdue", month: "This month", fy: "Financial year", range: "Date range" };
 // 17-Dec-2026: the reference opens the actual document - invoice (testing / calibration view page) or payment receipt
@@ -66,6 +67,31 @@ export default function SrListPage() {
 
   // 19-Dec-2026: customer summary (billing, payments, outstanding, on account) when a customer is filtered or the search text narrows the list to one customer
   const [custSummary, setCustSummary] = useState(null);
+  // 22-Dec-2026: billing / payment lists can also be seen customer wise (count and amount per customer)
+  const canGroup = srcParam === "personal" && (kind.startsWith("billing") || kind.startsWith("payments"));
+  const [view, setView] = useState("records");
+  const word = kind.startsWith("billing") ? "Invoices" : "Receipts";
+  const custRows = useMemo(() => {
+    const m = new Map();
+    let all = 0;
+    qRows.forEach((r) => {
+      const name = r.customer || "(no customer)";
+      const g = m.get(name) || { _key: name, customer: name, count: 0, value: 0, last: "" };
+      g.count += 1;
+      g.value += Number(r.value) || 0;
+      all += Number(r.value) || 0;
+      if (r.date && r.date > g.last) g.last = r.date;
+      m.set(name, g);
+    });
+    return [...m.values()].map((g) => ({ ...g, share: all ? (g.value * 100) / all : 0 })).sort((a, b) => b.value - a.value);
+  }, [qRows]);
+  const custColumns = [
+    { key: "customer", label: "Customer", render: (r) => <button type="button" onClick={() => { setSelCust(r.customer); setView("records"); }} className="text-left font-medium text-primary-600 hover:underline">{r.customer}</button> },
+    { key: "count", label: word },
+    { key: "value", label: "Amount", render: (r) => full(r.value), csv: (r) => Math.round(r.value) },
+    { key: "share", label: "Share %", render: (r) => r.share.toFixed(1), csv: (r) => r.share.toFixed(1) },
+    { key: "last", label: "Last date", render: (r) => (r.last ? dayjs(r.last).format("DD-MM-YYYY") : "-"), csv: (r) => (r.last ? dayjs(r.last).format("DD-MM-YYYY") : "") },
+  ];
   // each customer once (with its number of records) - click one to see its details
   const custList = useMemo(() => {
     const m = new Map();
@@ -160,7 +186,16 @@ export default function SrListPage() {
             <button type="button" className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50" onClick={() => { setFilters({ customer: "", from: "", to: "", type: "" }); const n = new URLSearchParams(sp); ["customer", "from", "to", "type"].forEach((k) => n.delete(k)); setSp(n); }}>Reset</button>
           </div>
         ) : null}
-        {state.error ? <div className="text-sm text-red-600">{state.error}</div> : state.loading ? <div className="text-sm text-gray-500">Loading...</div> : (
+        {canGroup && !state.loading && !state.error ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+            {[["records", "Record wise"], ["customer", `Customer wise (${custRows.length})`]].map(([k, label]) => (
+              <button key={k} type="button" onClick={() => { setView(k); if (k === "customer") setSelCust(""); }} className={`rounded-md border px-3 py-1.5 font-medium ${view === k ? "border-primary-600 bg-primary-600 text-white" : "border-gray-300 bg-white text-gray-700 dark:border-dark-500 dark:bg-dark-800 dark:text-dark-100"}`}>{label}</button>
+            ))}
+            {view === "records" && selCust ? <button type="button" onClick={() => setSelCust("")} className="rounded-full border border-primary-600 px-3 py-1 font-medium text-primary-600">{selCust} &times;</button> : null}
+          </div>
+        ) : null}
+        {canGroup && view === "customer" && !state.loading && !state.error ? <DataTable columns={custColumns} rows={custRows} name={`${kind}-customer-wise`} /> : null}
+        {state.error ? <div className="text-sm text-red-600">{state.error}</div> : state.loading ? <div className="text-sm text-gray-500">Loading...</div> : canGroup && view === "customer" ? null : (
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-800">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
