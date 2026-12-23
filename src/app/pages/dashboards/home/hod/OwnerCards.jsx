@@ -41,7 +41,7 @@ export function DuesCard({ tick }) {
     </tr>
   );
   return (
-    <Card title="Debtors - outstanding" hint="By age of bill. On account money is set against the oldest bills first.">
+    <Card title="Debtors - Company-wise" hint="By age of bill. On account money is set against the oldest bills first.">
       <div className="w-full overflow-x-auto">
         <table className="w-full border-collapse">
           <thead><tr><th className={thCls}> </th><th className={thCls}>Bills</th><th className={thCls}>Pending</th><th className={thCls}>On a/c</th><th className={thCls}>Actual</th></tr></thead>
@@ -59,6 +59,10 @@ export function DuesCard({ tick }) {
             )}
           </tbody>
         </table>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs font-medium">
+        <Link to={`${DUES}?view=company&multi=1`} className="text-primary-600 hover:underline">{d?.multi_account_companies != null ? `${d.multi_account_companies} companies with multiple accounts` : ""}</Link>
+        <Link to={`${DUES}?view=company`} className="rounded-md bg-primary-600 px-3 py-1.5 text-white">Open company view</Link>
       </div>
     </Card>
   );
