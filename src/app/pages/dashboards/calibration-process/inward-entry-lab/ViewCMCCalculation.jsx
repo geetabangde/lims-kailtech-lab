@@ -290,8 +290,8 @@ export default function ViewCMCCalculation() {
           }
 
 
-          if (instrumentSuffix === "biomedical") {
-            // Already handled above for Biomedical (both electric safety & performance test)
+          if (instrumentSuffix === "biomedical" || instrumentSuffix === "slm") {
+            // Already handled above for Biomedical (both electric safety & performance test) and Sound Level Meter
           } else if (instrumentSuffix === "ctg") {
             const mappedData = apiData.map((item) => ({
               srNo: item.sr_no,
