@@ -5,6 +5,7 @@ import axios from "utils/axios";
 import dayjs from "dayjs";
 import { Page } from "components/shared/Page";
 import { DataTable, full } from "./ownerCommon";
+import { ExportButtons } from "components/shared/ExportButtons";
 
 const PARTS = { total: "Total", today: "Today", old: "Old (before today)", on_track: "On track", overdue: "Overdue", month: "This month", fy: "Financial year", range: "Date range" };
 // 17-Dec-2026: the reference opens the actual document - invoice (testing / calibration view page) or payment receipt
@@ -110,6 +111,21 @@ export default function SrListPage() {
     return () => { alive = false; clearTimeout(t); };
   }, [sumCustomer]);
 
+  // same columns as the table below, for every row currently listed
+  const exportData = () => {
+    const day = (v) => (v ? dayjs(v).format("DD-MM-YYYY") : "");
+    const cols = [
+      ["S.No", (r, i) => i + 1], ["Date", (r) => day(r.date)], ["Reference", (r) => r.ref],
+      ...(meta.extra?.includes("brn") ? [["BRN", (r) => r.brn]] : []),
+      ["Item / product", (r) => r.item], ["Customer", (r) => r.customer],
+      ...(meta.extra?.includes("reported") ? [["Reported date", (r) => day(r.reported)]] : []),
+      ...(meta.extra?.includes("invdate") ? [["Invoice date", (r) => day(r.invdate)]] : []),
+      ...(meta.extra?.includes("status") ? [["Status", (r) => r.status]] : []),
+      ...(meta.money ? [["Value", (r) => (r.value === null || r.value === undefined ? "Not known" : Math.round(Number(r.value)))]] : []),
+    ];
+    return { headers: cols.map((c) => c[0]), rows: rows.map((r, i) => cols.map((c) => c[1](r, i) ?? "")) };
+  };
+
   return (
     <Page title="Samples & Reporting - records">
       <div className="transition-content w-full px-[var(--margin-x)] pb-8 pt-5">
@@ -173,6 +189,7 @@ export default function SrListPage() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reference / item / customer..." className="w-full max-w-sm rounded border border-gray-300 px-3 py-1.5 text-sm dark:border-dark-500 dark:bg-dark-700" />
           {meta.page ? <Link to={meta.page} className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700">Open the work page</Link> : null}
           <Link to="/dashboards/home" className="rounded-md border border-primary-500 px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 dark:hover:bg-dark-700">Back to dashboard</Link>
+          {canGroup && view === "customer" ? null : <ExportButtons name={meta.title || kind} className="ml-auto" disabled={state.loading || !rows.length} getData={exportData} />}
         </div>
         {srcParam === "personal" ? (
           <div className="mb-3 flex flex-wrap items-end gap-2">

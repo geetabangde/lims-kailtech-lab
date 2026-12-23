@@ -1,6 +1,7 @@
-// Shared bits of the management cards (22-Dec-2026): money formats, age groups, small table with search paging and Excel (CSV) download.
+// Shared bits of the management cards (22-Dec-2026): money formats, age groups, small table with search paging and CSV / Excel download.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ExportButtons } from "components/shared/ExportButtons";
 
 export const AGES = [["d30", "Up to 30 days"], ["d60", "31 - 60 days"], ["d90", "61 - 90 days"], ["d180", "91 - 180 days"], ["d365", "181 - 365 days"], ["dmore", "Over 365 days"]];
 export const AGE_LABEL = Object.fromEntries(AGES);
@@ -50,21 +51,6 @@ export function Kpis({ items }) {
   );
 }
 
-function downloadCsv(name, columns, rows) {
-  const cell = (v) => {
-    let s = String(v ?? "");
-    if (/^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`; // never let a text cell run as a formula
-    return `"${s.replace(/"/g, '""')}"`;
-  };
-  const lines = [columns.map((c) => cell(c.label)).join(",")].concat(rows.map((r) => columns.map((c) => cell(c.csv ? c.csv(r) : r[c.key])).join(",")));
-  const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${name}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 // columns: [{key, label, render?(row), csv?(row)}]; search looks at searchKeys
 export function DataTable({ columns, rows, searchKeys = [], name, loading, foot }) {
   const [q, setQ] = useState("");
@@ -79,7 +65,7 @@ export function DataTable({ columns, rows, searchKeys = [], name, loading, foot 
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {searchKeys.length > 0 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search..." className="h-8 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-dark-500 dark:bg-dark-800" />}
         <span className="text-xs text-gray-500">{list.length} records</span>
-        <button type="button" onClick={() => downloadCsv(name, columns, list)} disabled={!list.length} className="ml-auto rounded-md border border-gray-300 px-3 py-1 text-xs font-medium disabled:opacity-50 dark:border-dark-500">Download Excel</button>
+        <ExportButtons name={name} className="ml-auto" disabled={!list.length} getData={() => ({ headers: columns.map((c) => c.label), rows: list.map((r) => columns.map((c) => (c.csv ? c.csv(r) : r[c.key]))) })} />
       </div>
       <div className="w-full overflow-x-auto">
         <table className="w-full border-collapse text-sm">

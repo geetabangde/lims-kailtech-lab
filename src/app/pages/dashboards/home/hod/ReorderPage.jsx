@@ -67,7 +67,7 @@ export default function HodReorderPage() {
             <Select styles={selectStyles} options={catOpts} value={catOpts.find((o) => o.value === cat)} onChange={(o) => o && set("cat", o.value)} isSearchable={false} menuPortalTarget={document.body} menuPosition="fixed" />
           </label>
         </div>
-        <HodTable key={`${dept}-${cat}`} columns={columns} data={state.data} loading={state.loading} error={state.error} pageSize={25} emptyText="No alerts for this category" />
+        <HodTable exportName={`Reorder alerts ${catLabel}`} key={`${dept}-${cat}`} columns={columns} data={state.data} loading={state.loading} error={state.error} pageSize={25} emptyText="No alerts for this category" />
       </div>
     </Page>
   );

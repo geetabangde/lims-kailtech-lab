@@ -21,6 +21,7 @@ import { Page } from "components/shared/Page";
 import { useLockScrollbar, useDidUpdate, useLocalStorage } from "hooks";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { useSkipper } from "utils/react-table/useSkipper";
+import { TableExport } from "components/shared/table/TableExport";
 import { Toolbar } from "./Toolbar";
 import { columns } from "./columns";
 // import { ordersList } from "./data";
@@ -207,6 +208,7 @@ export default function OrdersDatatableV1() {
           )}
         >
           <Toolbar table={table} />
+          <TableExport table={table} name="Indents" />
           <div
             className={clsx(
               "transition-content flex grow flex-col pt-3",

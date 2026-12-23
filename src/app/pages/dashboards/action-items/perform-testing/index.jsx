@@ -24,6 +24,7 @@ import { Page } from "components/shared/Page";
 import { useLockScrollbar, useDidUpdate, useLocalStorage } from "hooks";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { useSkipper } from "utils/react-table/useSkipper";
+import { TableExport } from "components/shared/table/TableExport";
 import { Toolbar } from "./Toolbar";
 import { PaginationSection } from "components/shared/table/PaginationSection";
 import { SelectedRowsActions } from "./SelectedRowsActions";
@@ -369,6 +370,7 @@ export default function PerformTest() {
           )}
         >
           <Toolbar table={table} />
+          <TableExport table={table} name="Under testing" />
           <DashboardFilterBanner filter={dashFilter} />
 
           <div

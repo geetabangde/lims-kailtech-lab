@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import PropTypes from "prop-types";
 import axios from "utils/axios";
+import { ExportButtons } from "components/shared/ExportButtons";
 
 export const SAMPLE_STATUS_IDS = [31, 41, 34, 79, 33, 109]; // Ruby, Sushil, Dharmendra, Rituja, Anish, Alok (the server checks the same list)
 
@@ -75,6 +76,10 @@ function Panel({ type, title, entryLabel }) {
       {s.rows ? (
         <div className="mt-4 overflow-x-auto">
           <div className="mb-2 text-xs text-gray-500">{s.rows.length} record{s.rows.length === 1 ? "" : "s"}{s.rows.length >= (s.limit || 300) ? ` (showing the latest ${s.limit || 300} - narrow the search)` : ""}</div>
+          {s.rows.length ? <ExportButtons name={title} className="mb-2 justify-end" getData={() => ({
+            headers: ["Sr", "LRN", "BRN", "Customer name", "Product", "Status", "Person", "Department"],
+            rows: s.rows.map((r) => [r.sr, r.lrn || "", r.brn || "", r.customer || "", r.product || "", r.status || "", r.person || "", r.department || ""]),
+          })} /> : null}
           <table className="w-full min-w-[820px] text-sm">
             <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
               <tr>{["Sr", "LRN", "BRN", "Customer name", "Product", "Status", "Person", "Department"].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>

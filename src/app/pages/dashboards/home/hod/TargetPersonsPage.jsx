@@ -6,6 +6,7 @@ import dayjs from "dayjs";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
 import { Card, Metric } from "./HodCards";
+import { ExportButtons } from "components/shared/ExportButtons";
 
 const inr = (v) => `₹ ${Math.round(Number(v) || 0).toLocaleString("en-IN")}`;
 function Money({ value, tone = "text-gray-700 dark:text-dark-100" }) {
@@ -38,7 +39,16 @@ export default function TargetPersonsPage() {
             <h2 className="text-lg font-semibold text-gray-800 dark:text-dark-50">{bd && rows[0] ? `${rows[0].name || rows[0].bd_name} - ` : ""}Monthly target · {dayjs().format("MMMM YYYY")}</h2>
             <p className="text-xs text-gray-500 dark:text-dark-300">Target and achievement of each person. Click Details for the full figures.</p>
           </div>
-          <Link to="/dashboards/sales/target-vs-actual" className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700">Target vs Actual</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButtons name={`Monthly target ${month}`} disabled={loading || !rows.length} getData={() => ({
+              headers: ["Person", "Sales target", "Sales achieved", "Payment target", "Payment achieved"],
+              rows: [
+                ...rows.map((r) => [r.name || r.bd_name || `User ${r.bd_id}`, r.sales_target ?? 0, r.sales_achieved ?? 0, r.payment_target ?? 0, r.payment_achieved ?? 0]),
+                ...(tot ? [["Total", tot.sales_target ?? 0, tot.sales_achieved ?? 0, tot.payment_target ?? 0, tot.payment_achieved ?? 0]] : []),
+              ],
+            })} />
+            <Link to="/dashboards/sales/target-vs-actual" className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700">Target vs Actual</Link>
+          </div>
         </div>
         {loading ? <div className="text-sm text-gray-500">Loading...</div> : null}
         {failed ? <div className="text-sm text-red-600">Could not load the targets.</div> : null}

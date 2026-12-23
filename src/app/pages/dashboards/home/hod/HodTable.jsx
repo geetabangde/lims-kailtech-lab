@@ -17,8 +17,9 @@ import { ColumnFilter } from "components/shared/table/ColumnFilter";
 import { PaginationSection } from "components/shared/table/PaginationSection";
 import { Card, Table, THead, TBody, Th, Tr, Td } from "components/ui";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
+import { TableExport } from "components/shared/table/TableExport";
 
-export function HodTable({ columns, data, loading, error, pageSize = 25, initialSort = [], emptyText = "No records", title, actions, compact = false }) {
+export function HodTable({ columns, data, loading, error, pageSize = 25, initialSort = [], emptyText = "No records", title, actions, compact = false, exportName }) {
   const [globalFilter, setGlobalFilter] = useState("");
   const [columnFilters, setColumnFilters] = useState([]);
   const [sorting, setSorting] = useState(initialSort);
@@ -57,6 +58,7 @@ export function HodTable({ columns, data, loading, error, pageSize = 25, initial
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {actions}
+          <TableExport table={table} name={exportName || (typeof title === "string" ? title : "") || document.title.split(" - ")[0]} className="" />
           <input
             type="text"
             value={globalFilter}
@@ -135,4 +137,5 @@ HodTable.propTypes = {
   title: PropTypes.node,
   actions: PropTypes.node,
   compact: PropTypes.bool,
+  exportName: PropTypes.string,
 };

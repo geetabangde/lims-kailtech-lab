@@ -35,6 +35,7 @@ import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { useSkipper } from "utils/react-table/useSkipper";
 import { PaginationSection } from "components/shared/table/PaginationSection";
 import { useThemeContext } from "app/contexts/theme/context";
+import { TableExport } from "components/shared/table/TableExport";
 import { Toolbar } from "./Toolbar";
 import { columns } from "./columns";
 
@@ -191,6 +192,7 @@ export default function TestingInvoiceList() {
             />
           )}
           <Toolbar table={table} />
+          <TableExport table={table} name="Testing invoices" />
 
           <div
             className={clsx(

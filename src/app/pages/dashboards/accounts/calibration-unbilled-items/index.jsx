@@ -32,6 +32,7 @@ import { useSkipper } from "utils/react-table/useSkipper";
 import { PaginationSection } from "components/shared/table/PaginationSection";
 import { useThemeContext } from "app/contexts/theme/context";
 import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
+import { TableExport } from "components/shared/table/TableExport";
 import { Toolbar } from "./Toolbar";
 import { columns } from "./columns";
 
@@ -339,6 +340,7 @@ export default function CalibrationUnbilledItems() {
             onSearch={handleSearch}
             onPrint={handlePrint}
           />
+          <TableExport table={table} name="Calibration unbilled items" />
 
           <div
             className={clsx(

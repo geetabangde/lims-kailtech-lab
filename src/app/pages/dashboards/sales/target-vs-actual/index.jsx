@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import axios from "utils/axios";
 import { Page } from "components/shared/Page";
+import { downloadCsv, downloadExcel } from "utils/exportList";
 import { MonthPicker } from "../shared/MonthPicker"; // 07-Dec-2026 future months
 
 // Sales Target & Planning - Step 1 (2026-11-30): Target vs Actual. Management sees the whole team, a salesperson only himself.
@@ -216,25 +217,19 @@ export default function TargetVsActual() {
     w.document.close();
   };
 
-  const exportCsv = () => {
+  const exportSheet = (excel) => {
     const head = ["Salesperson", "Sales target", "Sales planned", "Sales achieved", "Sales shortfall", "Sales %", "Collection target", "Collection planned", "Collected", "Collection shortfall", "Collection %", "Plan submitted", "Unplanned billing", ...VERT.flatMap(([, l]) => [`${l} target`, `${l} planned`, `${l} achieved`]), ...SEC.flatMap(([x]) => [`${x} planned`, `${x} achieved`])];
-    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = list.map((r) =>
       [
         r.name, r.sales_target, r.sales_planned ?? 0, r.sales_achieved, r.sales_shortfall, r.sales_percent ?? "", r.payment_target, r.payment_planned ?? 0, r.payment_achieved, r.payment_shortfall, r.payment_percent ?? "", r.plan_submitted_on ?? "",
         r.unplanned ?? 0,
         ...VERT.flatMap(([k]) => [r.sales_target_v?.[k] ?? 0, r.sales_planned_v?.[k] ?? 0, r.sales_achieved_v?.[k] ?? 0]),
         ...SEC.flatMap(([x]) => [r.sections?.[x]?.planned ?? 0, r.sections?.[x]?.achieved ?? 0]),
-      ]
-        .map(esc)
-        .join(","),
+      ],
     );
-    if (unassigned) lines.push([esc("Unassigned"), "", "", esc(unassigned.sales_achieved), "", "", "", "", esc(unassigned.payment_achieved), "", "", ""].join(","));
-    const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `target_vs_actual_${month}.csv`;
-    a.click();
+    if (unassigned) lines.push(["Unassigned", "", "", unassigned.sales_achieved, "", "", "", "", unassigned.payment_achieved, "", "", ""]);
+    const rows = lines.map((l) => head.map((_, i) => l[i] ?? ""));
+    (excel ? downloadExcel : downloadCsv)(`target vs actual ${month}`, head, rows);
   };
 
   return (
@@ -264,8 +259,11 @@ export default function TargetVsActual() {
             <button onClick={printReport} disabled={!list.length} className="h-9 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-500 dark:text-dark-100">
               Print / PDF
             </button>
-            <button onClick={exportCsv} disabled={!list.length} className="h-9 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
-              Export Excel (CSV)
+            <button onClick={() => exportSheet(false)} disabled={!list.length} className="h-9 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
+              Export CSV
+            </button>
+            <button onClick={() => exportSheet(true)} disabled={!list.length} className="h-9 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
+              Export Excel
             </button>
           </div>
         </div>

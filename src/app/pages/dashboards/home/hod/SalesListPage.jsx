@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import axios from "utils/axios";
 import dayjs from "dayjs";
 import { Page } from "components/shared/Page";
+import { ExportButtons } from "components/shared/ExportButtons";
 
 const TITLES = {
   enq_received: "Enquiries received", enq_pending: "Enquiries pending (no quotation yet)", enq_quoted: "Enquiries - quotation sent", enq_regretted: "Enquiries regretted",
@@ -53,6 +54,10 @@ export default function SalesListPage() {
         <div className="mb-3 flex items-center gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer / reference / BD..." className="w-full max-w-sm rounded border border-gray-300 px-3 py-1.5 text-sm dark:border-dark-500 dark:bg-dark-700" />
           <Link to="/dashboards/home" className="rounded-md border border-primary-500 px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 dark:hover:bg-dark-700">Back to dashboard</Link>
+          <ExportButtons name={title} className="ml-auto" disabled={state.loading || !rows.length} getData={() => ({
+            headers: ["S.No", "Date", "Type", "Reference", "Customer", "Status", "Note", "Value", "BD"],
+            rows: rows.map((r, i) => [i + 1, r.date ? dayjs(r.date).format("DD-MM-YYYY") : "", r.type || "", r.ref, r.customer || "", r.status || "", r.note || "", r.value === null || r.value === undefined ? "Not known" : Math.round(Number(r.value)), r.by || ""]),
+          })} />
         </div>
         {state.error ? <div className="text-sm text-red-600">{state.error}</div> : state.loading ? <div className="text-sm text-gray-500">Loading...</div> : (
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-800">

@@ -149,7 +149,7 @@ export default function HodSamplesPage() {
           </div>
         </div>
 
-        <HodTable key={sp.toString()} columns={columns} data={rows} loading={state.loading} error={state.error} pageSize={25} emptyText="No samples for these filters" />
+        <HodTable exportName={title} key={sp.toString()} columns={columns} data={rows} loading={state.loading} error={state.error} pageSize={25} emptyText="No samples for these filters" />
       </div>
     </Page>
   );

@@ -21,6 +21,7 @@ import { Page } from "components/shared/Page";
 import { useLockScrollbar, useDidUpdate, useLocalStorage } from "hooks";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { useSkipper } from "utils/react-table/useSkipper";
+import { TableExport } from "components/shared/table/TableExport";
 import { Toolbar } from "./Toolbar";
 import { LeadFilters } from "./LeadFilters";
 import { columns } from "./columns";
@@ -254,6 +255,7 @@ export default function OrdersDatatableV1() {
           )}
         >
           <Toolbar table={table} exportParams={filterParams} />
+          <TableExport table={table} name="Re-certification leads" />
           <LeadFilters filters={filters} setFilters={setFilters} options={options} onClear={clearFilters} />
           <div
             className={clsx(

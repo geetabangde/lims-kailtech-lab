@@ -4,6 +4,7 @@ import axios from "utils/axios";
 import Select from "react-select";
 import { Page } from "components/shared/Page";
 import { Input } from "components/ui";
+import { ExportButtons } from "components/shared/ExportButtons";
 
 // ── Permissions ───────────────────────────────────────────────────────────────
 function usePermissions() {
@@ -194,6 +195,15 @@ export default function PendingTechnicalAcceptance() {
           </div>
 
           <div className="transition-content flex grow flex-col pt-3 px-[var(--margin-x)]">
+            <ExportButtons name="Pending technical acceptance" className="mb-2 justify-end" getData={() => ({
+              headers: ["S.No.", "Product", "Package", "TRF No", "LRN", "Grade/Size", ...(permissions.includes(389) ? ["Customer Type"] : []), ...(permissions.includes(390) ? ["Specific Purpose"] : [])],
+              rows: filtered.map((row, i) => [
+                i + 1, row.product ?? row.product_name ?? "", row.package ?? row.package_name ?? "", row.trf ?? "", row.lrn ?? "",
+                row.grade_size ?? (row.grade && row.size ? `${row.grade}/${row.size}` : "NA/NA"),
+                ...(permissions.includes(389) ? [row.customer_type ?? customerTypes.find((c) => c.id === row.ctype)?.name ?? ""] : []),
+                ...(permissions.includes(390) ? [row.specific_purpose ?? specificPurposes.find((s) => s.id === row.specificpurpose)?.name ?? ""] : []),
+              ]),
+            })} />
 
         {/* ── Filters — PHP: ctype (389), specificpurpose (390) ── */}
         {(permissions.includes(389) || permissions.includes(390)) && (

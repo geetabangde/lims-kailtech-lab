@@ -66,7 +66,7 @@ export default function HodEquipmentPage() {
             <input type="date" className="h-9 w-full rounded-md border border-gray-300 bg-white px-3 text-sm dark:border-dark-450 dark:bg-dark-800 dark:text-dark-100" value={to} onChange={(e) => set("to", e.target.value)} />
           </label>
         </div>
-        <HodTable key={`${dept}-${status}-${from}-${to}`} columns={equipmentColumns} data={rows} loading={state.loading} error={state.error} pageSize={25} emptyText="No equipment for these filters" />
+        <HodTable exportName="Equipment list" key={`${dept}-${status}-${from}-${to}`} columns={equipmentColumns} data={rows} loading={state.loading} error={state.error} pageSize={25} emptyText="No equipment for these filters" />
       </div>
     </Page>
   );

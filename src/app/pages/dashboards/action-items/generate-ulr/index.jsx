@@ -27,6 +27,7 @@ import { Page } from "components/shared/Page";
 import { PaginationSection } from "components/shared/table/PaginationSection";
 import { TableSortIcon } from "components/shared/table/TableSortIcon";
 import { buildColumns } from "./columns";
+import { TableExport } from "components/shared/table/TableExport";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -264,6 +265,7 @@ export default function UlrRequests() {
             </div>
           </div>
 
+          <TableExport table={table} name="Generate ULR" className="px-3 pb-2" />
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left rtl:text-right text-[11px] [&_td]:whitespace-normal [&_td]:break-words">
               <thead className="bg-gray-100 dark:bg-dark-700">

@@ -21,6 +21,7 @@ import { Page } from "components/shared/Page";
 import { useLockScrollbar, useDidUpdate, useLocalStorage } from "hooks";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { useSkipper } from "utils/react-table/useSkipper";
+import { TableExport } from "components/shared/table/TableExport";
 import { Toolbar } from "./Toolbar";
 import { columns } from "./columns.jsx";
 import { PaginationSection } from "components/shared/table/PaginationSection";
@@ -178,6 +179,7 @@ export default function ApproveSignature() {
           )}
         >
           <Toolbar table={table} />
+          <TableExport table={table} name="Pending signatures" />
 
           <div
             className={clsx(
