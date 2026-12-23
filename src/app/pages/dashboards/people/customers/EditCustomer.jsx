@@ -51,6 +51,14 @@ const serializeEmails = (emailList) => {
   return emailList.map(e => e.trim()).filter(Boolean).join(', ');
 };
 
+// Old records hold placeholders ("@", "NA", ".") as a contact email. The type="email" box rejects them and
+// blocked Update until something was typed in every such row, so they are shown as blank (saved back as "-").
+const EMAIL_PLACEHOLDERS = ['-', '@', '.', 'na', 'n/a', '00'];
+const cleanContactEmail = (raw) => {
+  const value = String(raw || '').trim();
+  return EMAIL_PLACEHOLDERS.includes(value.toLowerCase()) ? '' : value;
+};
+
 const SHOW_LEGACY_ADDRESS_BLOCK = false;
 
 export default function EditCustomer() {
@@ -319,7 +327,7 @@ export default function EditCustomer() {
             designation: c.designation && c.designation !== '-' ? c.designation : "",
             mobile: c.mobile && c.mobile !== '-' ? c.mobile : "",
             landline: c.landline && c.landline !== '-' ? c.landline : "",
-            email: c.email && c.email !== '-' ? c.email : ""
+            email: cleanContactEmail(c.email)
           })));
         } else if (Array.isArray(finalContacts) && finalContacts.length > 0) {
           setContactPersons(finalContacts.map(c => ({
@@ -329,7 +337,7 @@ export default function EditCustomer() {
             designation: c.designation && c.designation !== '-' ? c.designation : "",
             mobile: c.mobile && c.mobile !== '-' ? c.mobile : "",
             landline: c.landline && c.landline !== '-' ? c.landline : "",
-            email: c.email && c.email !== '-' ? c.email : ""
+            email: cleanContactEmail(c.email)
           })));
         } else if (mainCustomer.pname) {
           setContactPersons([{
