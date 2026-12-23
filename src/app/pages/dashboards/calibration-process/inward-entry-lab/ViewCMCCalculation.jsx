@@ -95,6 +95,11 @@ export default function ViewCMCCalculation() {
             instrumentSuffix = "vc";
           }
 
+          // 23-Dec-2026: Sound Level Meter (89) has its own CMC sheet (its uncertainty type is "upload").
+          if (response.data.data?.listInstrument?.id == 89) {
+            instrumentSuffix = "slm";
+          }
+
           setSuffix(instrumentSuffix);
 
           // Fetch Custom Layout
@@ -206,7 +211,9 @@ export default function ViewCMCCalculation() {
           // Handle different data structures based on suffix
           let apiData = [];
 
-          if (instrumentSuffix === "biomedical") {
+          if (instrumentSuffix === "slm") {
+            setData(response.data.data?.uncertainty || []);
+          } else if (instrumentSuffix === "biomedical") {
             // Load both electric safety and performance test data
             const electricSafety = response.data.data?.uncertainty?.original?.electric_safety || [];
             const performanceTest = response.data.data?.uncertainty?.original?.performance_test || [];

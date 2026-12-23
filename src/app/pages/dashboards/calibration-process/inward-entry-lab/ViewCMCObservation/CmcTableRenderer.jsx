@@ -43,6 +43,7 @@ import { StdfCmcTable } from './StdfCmcTable';
 import { RhtCmcTable } from './RhtCmcTable';
 import { SrfCmcTable } from './SrfCmcTable';
 import { UploadCmcTable } from './UploadCmcTable';
+import { SlmCmcTable } from './SlmCmcTable';
 
 export const CmcTableRenderer = ({ suffix, customLayout, data, electricSafetyData }) => {
   if (customLayout && suffix !== "biomedical") {
@@ -50,6 +51,8 @@ export const CmcTableRenderer = ({ suffix, customLayout, data, electricSafetyDat
   }
 
   switch (suffix) {
+    case "slm":
+      return <SlmCmcTable data={data} />;
     case "ctg":
       return <CtgCmcTable data={data} />;
     case "dpg":
