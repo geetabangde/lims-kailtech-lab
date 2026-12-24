@@ -213,29 +213,18 @@ export default function SrListPage() {
         ) : null}
         {canGroup && view === "customer" && !state.loading && !state.error ? <DataTable columns={custColumns} rows={custRows} name={`${kind}-customer-wise`} /> : null}
         {state.error ? <div className="text-sm text-red-600">{state.error}</div> : state.loading ? <div className="text-sm text-gray-500">Loading...</div> : canGroup && view === "customer" ? null : (
-          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-800">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
-                <tr>{["S.No", "Date", "Reference", ...(meta.extra?.includes("brn") ? ["BRN"] : []), "Item / product", "Customer", ...(meta.extra?.includes("reported") ? ["Reported date"] : []), ...(meta.extra?.includes("invdate") ? ["Invoice date"] : []), ...(meta.extra?.includes("status") ? ["Status"] : []), ...(meta.money ? ["Value"] : [])].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? <tr><td colSpan={9} className="px-3 py-4 text-gray-500">No records.</td></tr> : rows.map((r, i) => (
-                  <tr key={r.id} className="border-t border-gray-100 dark:border-dark-600">
-                    <td className="px-3 py-2">{i + 1}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{r.date ? dayjs(r.date).format("DD-MM-YYYY") : "-"}</td>
-                    <td className="px-3 py-2 font-medium">{docLink(srcParam, kind, r) ? <Link to={docLink(srcParam, kind, r)} className="text-primary-600 hover:underline">{r.ref}</Link> : r.ref}</td>
-                    {meta.extra?.includes("brn") ? <td className="px-3 py-2">{r.brn || "-"}</td> : null}
-                    <td className="px-3 py-2">{r.item || "-"}</td>
-                    <td className="px-3 py-2">{r.customer || "-"}</td>
-                    {meta.extra?.includes("reported") ? <td className="whitespace-nowrap px-3 py-2">{r.reported ? dayjs(r.reported).format("DD-MM-YYYY") : "-"}</td> : null}
-                    {meta.extra?.includes("invdate") ? <td className="whitespace-nowrap px-3 py-2">{r.invdate ? dayjs(r.invdate).format("DD-MM-YYYY") : "-"}</td> : null}
-                    {meta.extra?.includes("status") ? <td className="px-3 py-2">{r.status || "-"}</td> : null}
-                    {meta.money ? <td className="whitespace-nowrap px-3 py-2">{inr(r.value)}</td> : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable name={meta.title || kind} rows={rows.map((r, i) => ({ ...r, _sr: i + 1, _key: r.id }))} columns={[
+            { key: "_sr", label: "S.No" },
+            { key: "date", label: "Date", render: (r) => (r.date ? dayjs(r.date).format("DD-MM-YYYY") : "-"), csv: (r) => (r.date ? dayjs(r.date).format("DD-MM-YYYY") : "") },
+            { key: "ref", label: "Reference", render: (r) => (docLink(srcParam, kind, r) ? <Link to={docLink(srcParam, kind, r)} className="font-medium text-primary-600 hover:underline">{r.ref}</Link> : r.ref) },
+            ...(meta.extra?.includes("brn") ? [{ key: "brn", label: "BRN" }] : []),
+            { key: "item", label: "Item / product" },
+            { key: "customer", label: "Customer" },
+            ...(meta.extra?.includes("reported") ? [{ key: "reported", label: "Reported date", render: (r) => (r.reported ? dayjs(r.reported).format("DD-MM-YYYY") : "-"), csv: (r) => (r.reported ? dayjs(r.reported).format("DD-MM-YYYY") : "") }] : []),
+            ...(meta.extra?.includes("invdate") ? [{ key: "invdate", label: "Invoice date", render: (r) => (r.invdate ? dayjs(r.invdate).format("DD-MM-YYYY") : "-"), csv: (r) => (r.invdate ? dayjs(r.invdate).format("DD-MM-YYYY") : "") }] : []),
+            ...(meta.extra?.includes("status") ? [{ key: "status", label: "Status" }] : []),
+            ...(meta.money ? [{ key: "value", label: "Value", render: (r) => inr(r.value) }] : []),
+          ]} />
         )}
       </div>
     </Page>

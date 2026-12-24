@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExportButtons } from "components/shared/ExportButtons";
+import { TablePager } from "./TablePager";
 
 export const AGES = [["d30", "Up to 30 days"], ["d60", "31 - 60 days"], ["d90", "61 - 90 days"], ["d180", "91 - 180 days"], ["d365", "181 - 365 days"], ["dmore", "Over 365 days"]];
 export const AGE_LABEL = Object.fromEntries(AGES);
@@ -38,28 +39,52 @@ export function Money({ value, to, onClick, tone = "text-primary-600" }) {
   return <span title={full(value)} className={cls}>{short(value)}</span>;
 }
 
+// items: [label, value, tone?, onClick?, selected?] - a card with onClick filters / opens the matching records
 export function Kpis({ items }) {
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-      {items.map(([label, value, tone]) => (
-        <div key={label} className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 shadow-sm dark:border-dark-500 dark:bg-dark-800">
-          <div className="text-xs text-gray-500">{label}</div>
-          <div className={`text-lg font-bold ${tone || "text-gray-800 dark:text-dark-50"}`}>{value}</div>
-        </div>
-      ))}
+      {items.map(([label, value, tone, onClick, selected]) => {
+        const Box = onClick ? "button" : "div";
+        return (
+          <Box key={label} {...(onClick ? { type: "button", onClick } : {})}
+            className={`rounded-xl border bg-white px-4 py-2.5 text-left shadow-sm dark:bg-dark-800 ${selected ? "border-primary-600 ring-1 ring-primary-600" : "border-gray-200 dark:border-dark-500"} ${onClick ? "cursor-pointer hover:border-primary-500" : ""}`}>
+            <div className="text-xs text-gray-500">{label}</div>
+            <div className={`text-lg font-bold ${tone || "text-gray-800 dark:text-dark-50"}`}>{value}</div>
+          </Box>
+        );
+      })}
     </div>
   );
 }
+
+// Value used for sorting (raw value first, so numbers and ISO dates sort correctly) and for the column search (what is shown).
+const sortValue = (c, r) => {
+  if (c.sort) return c.sort(r);
+  const v = r[c.key];
+  return v === undefined || v === null || typeof v === "object" ? c.csv?.(r) ?? "" : v;
+};
+const searchText = (c, r) => String((c.csv ? c.csv(r) : r[c.key]) ?? "").toLowerCase();
+const compare = (a, b) => (a !== "" && b !== "" && !Number.isNaN(Number(a)) && !Number.isNaN(Number(b)) ? Number(a) - Number(b) : String(a).localeCompare(String(b), undefined, { numeric: true }));
 
 // columns: [{key, label, render?(row), csv?(row)}]; search looks at searchKeys
 export function DataTable({ columns, rows, searchKeys = [], name, loading, foot }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(100);
+  const [sort, setSort] = useState(null); // { key, dir }
+  const [filters, setFilters] = useState({});
   const needle = q.trim().toLowerCase();
-  const list = needle ? rows.filter((r) => searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(needle))) : rows;
-  const pages = Math.max(Math.ceil(list.length / 100), 1);
-  useEffect(() => setPage(0), [rows, needle]);
-  const shown = list.slice(page * 100, page * 100 + 100);
+  const active = columns.filter((c) => (filters[c.key] || "").trim());
+  let list = needle ? rows.filter((r) => searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(needle))) : rows;
+  if (active.length) list = list.filter((r) => active.every((c) => searchText(c, r).includes(filters[c.key].trim().toLowerCase())));
+  const sortColumn = sort && columns.find((c) => c.key === sort.key);
+  if (sortColumn) list = [...list].sort((a, b) => sort.dir * compare(sortValue(sortColumn, a), sortValue(sortColumn, b)));
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => setPage(0), [rows.length, needle, filterKey, size]);
+  const per = size === "All" ? Math.max(list.length, 1) : size;
+  const safePage = Math.min(page, Math.max(Math.ceil(list.length / per) - 1, 0));
+  const shown = list.slice(safePage * per, safePage * per + per);
+  const toggleSort = (key) => setSort((v) => (v?.key !== key ? { key, dir: 1 } : v.dir === 1 ? { key, dir: -1 } : null));
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-dark-500 dark:bg-dark-800">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -69,7 +94,19 @@ export function DataTable({ columns, rows, searchKeys = [], name, loading, foot 
       </div>
       <div className="w-full overflow-x-auto">
         <table className="w-full border-collapse text-sm">
-          <thead><tr>{columns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}</tr></thead>
+          <thead>
+            <tr>
+              {columns.map((c) => (
+                <th key={c.key} className={`${thCls} align-top`}>
+                  <button type="button" onClick={() => toggleSort(c.key)} className="font-semibold uppercase">
+                    {c.label} <span className="text-gray-500">{sort?.key === c.key ? (sort.dir === 1 ? "\u25B2" : "\u25BC") : "\u21C5"}</span>
+                  </button>
+                  <input value={filters[c.key] || ""} onChange={(e) => setFilters((v) => ({ ...v, [c.key]: e.target.value }))} placeholder="Search..." aria-label={`Search ${c.label}`}
+                    className="mt-1 block h-7 w-full min-w-[70px] rounded border border-gray-300 bg-white px-1.5 text-xs font-normal normal-case dark:border-dark-500 dark:bg-dark-700" />
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
             {loading ? (
               <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-gray-500">Loading...</td></tr>
@@ -82,13 +119,7 @@ export function DataTable({ columns, rows, searchKeys = [], name, loading, foot 
           </tbody>
         </table>
       </div>
-      {pages > 1 && (
-        <div className="mt-2 flex items-center justify-end gap-2 text-xs">
-          <button type="button" disabled={!page} onClick={() => setPage(page - 1)} className="rounded border px-2 py-1 disabled:opacity-40">Previous</button>
-          <span>Page {page + 1} of {pages}</span>
-          <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="rounded border px-2 py-1 disabled:opacity-40">Next</button>
-        </div>
-      )}
+      <TablePager total={list.length} page={safePage} size={size} onPage={setPage} onSize={setSize} />
     </div>
   );
 }

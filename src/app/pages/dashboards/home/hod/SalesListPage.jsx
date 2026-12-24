@@ -5,6 +5,7 @@ import axios from "utils/axios";
 import dayjs from "dayjs";
 import { Page } from "components/shared/Page";
 import { ExportButtons } from "components/shared/ExportButtons";
+import { DataTable } from "./ownerCommon";
 
 const TITLES = {
   enq_received: "Enquiries received", enq_pending: "Enquiries pending (no quotation yet)", enq_quoted: "Enquiries - quotation sent", enq_regretted: "Enquiries regretted",
@@ -60,34 +61,20 @@ export default function SalesListPage() {
           })} />
         </div>
         {state.error ? <div className="text-sm text-red-600">{state.error}</div> : state.loading ? <div className="text-sm text-gray-500">Loading...</div> : (
-          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-800">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600 dark:bg-dark-700 dark:text-dark-200">
-                <tr>{["S.No", "Date", "Type", "Reference", "Customer", "Status", "Value", "BD", ""].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? <tr><td colSpan={9} className="px-3 py-4 text-gray-500">No records.</td></tr> : rows.map((r, i) => (
-                  <tr key={`${r.kind}-${r.type}-${r.id}`} className="border-t border-gray-100 dark:border-dark-600">
-                    <td className="px-3 py-2">{i + 1}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{r.date ? dayjs(r.date).format("DD-MM-YYYY") : "-"}</td>
-                    <td className="px-3 py-2">{r.type || "-"}</td>
-                    <td className="px-3 py-2 font-medium">{r.ref}</td>
-                    <td className="px-3 py-2">{r.customer || "-"}</td>
-                    <td className="px-3 py-2">{r.status}{r.note ? <span className="block text-[11px] text-gray-500">{r.note}</span> : null}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{inr(r.value)}</td>
-                    <td className="px-3 py-2">{r.by || "-"}</td>
-                    <td className="px-3 py-2">
-                      {r.kind === "Quotation" ? (
-                        <Link to={`/dashboards/sales/${r.quotation_type}-quotations/view/${r.id}`} className="rounded-md bg-sky-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-sky-700">View</Link>
-                      ) : (
-                        <Link to={`/dashboards/sales/enquiry/follow-up/${r.id}`} className="rounded-md bg-sky-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-sky-700">Open</Link>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable name={title} rows={rows.map((r, i) => ({ ...r, _sr: i + 1, _key: `${r.kind}-${r.type}-${r.id}` }))} columns={[
+            { key: "_sr", label: "S.No" },
+            { key: "date", label: "Date", render: (r) => (r.date ? dayjs(r.date).format("DD-MM-YYYY") : "-"), csv: (r) => (r.date ? dayjs(r.date).format("DD-MM-YYYY") : "") },
+            { key: "type", label: "Type" },
+            { key: "ref", label: "Reference" },
+            { key: "customer", label: "Customer" },
+            { key: "status", label: "Status", render: (r) => <>{r.status}{r.note ? <span className="block text-[11px] text-gray-500">{r.note}</span> : null}</> },
+            { key: "value", label: "Value", render: (r) => inr(r.value) },
+            { key: "by", label: "BD" },
+            { key: "open", label: "Open", csv: () => "", render: (r) => (
+              <Link to={r.kind === "Quotation" ? `/dashboards/sales/${r.quotation_type}-quotations/view/${r.id}` : `/dashboards/sales/enquiry/follow-up/${r.id}`}
+                className="rounded-md bg-sky-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-sky-700">{r.kind === "Quotation" ? "View" : "Open"}</Link>
+            ) },
+          ]} />
         )}
       </div>
     </Page>

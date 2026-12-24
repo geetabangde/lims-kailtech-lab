@@ -34,6 +34,10 @@ export default function DuesPage() {
     setSp(next);
   };
   const t = s.totals;
+  // card click: show only the records behind that figure (24-Dec-2026)
+  const card = sp.get("card") || "";
+  const onlyCard = (list) => (card ? list.filter((r) => Number(r[card]) !== 0) : list);
+  const pick = (key) => () => set("card", card === key ? "" : key);
   const name = customerid ? s.data[0]?.customer || "Customer" : "";
   const c = company ? s.company : null;
   const companies = multi ? (s.companies || []).filter((r) => r.records > 1) : s.companies || [];
@@ -80,19 +84,19 @@ export default function DuesPage() {
         <h1 className="mb-3 text-xl font-bold text-gray-800 dark:text-dark-50">{customerid ? `${name} - dues` : company ? `${c?.name || "Company"}${c?.pan ? ` - PAN ${c.pan}` : ""}` : `Debtors - ${view ? "company-wise" : "bill by bill"}${type ? ` (${type})` : ""}`}</h1>
         {s.error && <p className="mb-3 text-sm text-red-600">{s.error}</p>}
         {!customerid && !company && <div className="mb-3"><Tabs items={[["company", "Company view"], ["", "Bill view"]]} value={view} onChange={(v) => set("view", v)} /></div>}
-        {t && <Kpis items={[["Bills", t.bills], ["Pending on bills", full(t.pending)], ["On account adjusted", full(t.adjusted), "text-emerald-600"], ["Actual pending", full(t.actual), "text-red-600"]]} />}
+        {t && <Kpis items={[["Bills", t.bills, undefined, () => set("card", ""), !card], ["Pending on bills", full(t.pending), undefined, pick("pending"), card === "pending"], ["On account adjusted", full(t.adjusted), "text-emerald-600", pick("adjusted"), card === "adjusted"], ["Actual pending", full(t.actual), "text-red-600", pick("actual"), card === "actual"]]} />}
         {c && <p className="mb-2 text-sm text-amber-700">Unadjusted advance (shown only, not deducted): <b>{full(c.unused)}</b></p>}
-        {c && <div className="mb-4"><DataTable columns={accountColumns} rows={c.accounts} loading={s.loading} name="company-accounts" /></div>}
+        {c && <div className="mb-4"><DataTable columns={accountColumns} rows={onlyCard(c.accounts)} loading={s.loading} name="company-accounts" /></div>}
         {customerid && <CustomerOnAccountCard customerId={customerid} className="mb-4" />}
         <div className="mb-3"><Tabs items={[["", "All"], ...AGES]} value={bucket} onChange={(v) => set("bucket", v)} /></div>
         {s.truncated && <p className="mb-2 text-xs text-amber-600">Only the oldest 3000 bills are listed. Choose an age group to see the rest.</p>}
         {view ? (
           <>
             <div className="mb-3"><Tabs items={[["", "All"], ["1", "Companies with multiple accounts"]]} value={multi ? "1" : ""} onChange={(v) => set("multi", v)} /></div>
-            <DataTable columns={companyColumns} rows={companies} loading={s.loading} searchKeys={["name", "pan"]} name="dues-company" />
+            <DataTable columns={companyColumns} rows={onlyCard(companies)} loading={s.loading} searchKeys={["name", "pan"]} name="dues-company" />
           </>
         ) : (
-          <DataTable columns={exportColumns} rows={s.data} loading={s.loading} searchKeys={["customer", "invoiceno", "bd", "pan", "site"]} name="dues" />
+          <DataTable columns={exportColumns} rows={onlyCard(s.data)} loading={s.loading} searchKeys={["customer", "invoiceno", "bd", "pan", "site"]} name="dues" />
         )}
       </div>
     </Page>

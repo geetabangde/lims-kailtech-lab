@@ -14,7 +14,7 @@ import { useState } from "react";
 import PropTypes from "prop-types";
 import { TableSortIcon } from "components/shared/table/TableSortIcon";
 import { ColumnFilter } from "components/shared/table/ColumnFilter";
-import { PaginationSection } from "components/shared/table/PaginationSection";
+import { TablePager } from "./TablePager";
 import { Card, Table, THead, TBody, Th, Tr, Td } from "components/ui";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { TableExport } from "components/shared/table/TableExport";
@@ -46,6 +46,11 @@ export function HodTable({ columns, data, loading, error, pageSize = 25, initial
   });
 
   const filteredCount = table.getFilteredRowModel().rows.length;
+  const [showAll, setShowAll] = useState(false);
+  const chooseSize = (n) => {
+    setShowAll(n === "All");
+    table.setPageSize(n === "All" ? Math.max((data || []).length, 1) : n);
+  };
 
   return (
     <Card className="relative flex flex-col p-0">
@@ -121,7 +126,11 @@ export function HodTable({ columns, data, loading, error, pageSize = 25, initial
           </TBody>
         </Table>
       </div>
-      {!loading && filteredCount > 0 && <PaginationSection table={table} />}
+      {!loading && filteredCount > 0 && (
+        <div className="px-4">
+          <TablePager total={filteredCount} page={pagination.pageIndex} size={showAll ? "All" : pagination.pageSize} onPage={(p) => table.setPageIndex(p)} onSize={chooseSize} />
+        </div>
+      )}
     </Card>
   );
 }
