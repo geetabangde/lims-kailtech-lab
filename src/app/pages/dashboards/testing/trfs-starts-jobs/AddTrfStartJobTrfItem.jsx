@@ -10,6 +10,8 @@ import axios from "utils/axios";
 import { useNavigate, useParams, useLocation, Link } from "react-router-dom";
 import TrfItemForm from "./TrfItemForm";
 import EditItemModal from "./EditItemModal";   // ✅ NEW IMPORT
+import BrandChangeModal from "./BrandChangeModal";
+import { useBrandChangeMe } from "../../approvals/environment-pending/BrandChangeList";
 import { toast } from "sonner";
 import { Pagination, PaginationItems, PaginationNext, PaginationPrevious } from "components/ui";
 import { TableSortIcon } from "components/shared/table/TableSortIcon";
@@ -22,7 +24,7 @@ function usePermissions() {
 }
 
 // ── Action Buttons ────────────────────────────────────────────────────────────
-function ActionCell({ row, onEdit, onDelete, onCancelLRN, onClone, trfId }) {
+function ActionCell({ row, onEdit, onDelete, onCancelLRN, onClone, trfId, brandMe, brandPending, onBrandChange }) {
   const permissions = usePermissions();
 
   const tid = row.id;
@@ -120,6 +122,15 @@ function ActionCell({ row, onEdit, onDelete, onCancelLRN, onClone, trfId }) {
         <ActionBtn color="blue" onClick={() => onEdit(tid)}>
           Edit Item Detail
         </ActionBtn>
+      )}
+
+      {brandMe?.can_request && (
+        brandPending
+          ? <span className="text-xs font-semibold text-amber-600">Brand change pending</span>
+          : <ActionBtn color="blue" onClick={() => onBrandChange(row)}>Edit Brand/Source</ActionBtn>
+      )}
+      {(brandMe?.can_request || brandMe?.is_approver) && (
+        <ActionBtn color="blue" to={`/dashboards/testing/trfs-starts-jobs/sample-slip/${trfId}?item=${tid}`}>Print Sample Slip</ActionBtn>
       )}
 
       {canCancelLRN && (
@@ -271,6 +282,18 @@ export default function TrfProductsList() {
 
   // ── ✅ Edit modal state ────────────────────────────────────────────────────
   const [editModal, setEditModal] = useState({ show: false, itemId: null });
+
+  // Brand/Source change with approval (24-Dec-2026)
+  const brandMe = useBrandChangeMe();
+  const [brandItem, setBrandItem] = useState(null);
+  const [brandPendingIds, setBrandPendingIds] = useState([]);
+  const loadBrandPending = useCallback(() => {
+    if (!brandMe?.can_request && !brandMe?.is_approver) return;
+    axios.get("/testing/brand-change/list", { params: { trf: id, status: 0 } })
+      .then((r) => setBrandPendingIds((r.data?.data ?? []).map((x) => Number(x.trfproduct))))
+      .catch(() => {});
+  }, [brandMe, id]);
+  useEffect(loadBrandPending, [loadBrandPending]);
 
   // ── ✅ Delete confirm modal state ─────────────────────────────────────────
   const [deleteModal, setDeleteModal] = useState({ show: false, itemId: null, deleting: false });
@@ -531,6 +554,12 @@ export default function TrfProductsList() {
               >
                 Back to TRF Entry List
               </Link>
+              {(brandMe?.can_request || brandMe?.is_approver) && (
+                <>
+                  <Link to={`/dashboards/testing/trfs-starts-jobs/sample-slip/${id}`} className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600">Print All Slips</Link>
+                  <Link to="/dashboards/approvals/environment-pending" className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600">Brand/Source changes</Link>
+                </>
+              )}
               {canAddItem && (
                 <button
                   onClick={handleAddBtnClick}
@@ -675,6 +704,9 @@ export default function TrfProductsList() {
                           onDelete={handleDelete}
                           onCancelLRN={handleCancelLRN}
                           onClone={openCloneForm}
+                          brandMe={brandMe}
+                          brandPending={brandPendingIds.includes(Number(row.id))}
+                          onBrandChange={setBrandItem}
                         />
                       </td>
                     </tr>
@@ -780,6 +812,15 @@ export default function TrfProductsList() {
         onConfirm={handleDeleteConfirm}
         onClose={handleDeleteClose}
       />
+
+      {brandItem && (
+        <BrandChangeModal
+          item={brandItem}
+          me={brandMe}
+          onClose={() => setBrandItem(null)}
+          onSaved={() => { setBrandItem(null); fetchItems(); loadBrandPending(); }}
+        />
+      )}
 
       {/* ── ✅ Edit Item Modal ── */}
       <EditItemModal

@@ -16,8 +16,9 @@ import { SampleStatusPanels, SAMPLE_STATUS_IDS } from "./SampleStatusPanels";
 import { PersonalSection, PERSONAL_IDS } from "./hod/PersonalSection";
 import { useEffect, useState } from "react";
 import axios from "utils/axios";
+import { BrandPendingBanner } from "../approvals/environment-pending/Notices";
 
-export default function Home() {
+function Home() {
   const [dashboardData, setDashboardData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   // New HOD dashboard (2026-12-10): users on the backend switch-on list get the new design; the classic cards move into Extra Section (+).
@@ -165,5 +166,15 @@ export default function Home() {
         )}
       </div>
     </Page>
+  );
+}
+
+// Approval notice above whichever dashboard layout applies (renders nothing for others).
+export default function HomeWithNotices() {
+  return (
+    <>
+      <BrandPendingBanner />
+      <Home />
+    </>
   );
 }

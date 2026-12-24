@@ -1020,6 +1020,12 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
             transKey: "nav.dashboards.priority-approval",
           },
           {
+            id: "dashboards.environment-pending",
+            type: NAV_TYPE_ITEM,
+            path: path(ROOT_DASHBOARDS, "/approvals/environment-pending"),
+            title: "Environment Pending",
+          },
+          {
             id: "dashboards.rate-approval",
             type: NAV_TYPE_ITEM,
             path: path(ROOT_DASHBOARDS, "/approvals/rate-approval"),
@@ -2233,6 +2239,8 @@ export const generateDashboardsConfig = (labs = [], userPermissions = []) => {
   const pruneDebtorBalances = (items) =>
     items
       .filter((i) => !(hideDebtorBalances && i.id === "dashboards.debtor-balances"))
+      // 24-Dec-2026: Environment Pending (Brand/Source approvals) only for Ruby (31) and Sushil (41)
+      .filter((i) => !(i.id === "dashboards.environment-pending" && ![31, 41].includes(Number(localStorage.getItem("userId") || 0))))
       .map((i) => (Array.isArray(i.childs) ? { ...i, childs: pruneDebtorBalances(i.childs) } : i));
   return {
     ...dashboardsConfig,

@@ -2314,6 +2314,12 @@ const protectedRoutes = {
                       }),
                     },
                     {
+                      path: "sample-slip/:id",
+                      lazy: async () => ({
+                        Component: (await import("app/pages/dashboards/testing/trfs-starts-jobs/SampleSlip")).default,
+                      }),
+                    },
+                    {
                       path: "print-slip/:id",
                       lazy: async () => ({
                         Component: (
@@ -2696,6 +2702,12 @@ const protectedRoutes = {
             {
               path: "approvals",
               children: [
+                {
+                  path: "environment-pending",
+                  lazy: async () => ({
+                    Component: (await import("app/pages/dashboards/approvals/environment-pending/index")).default,
+                  }),
+                },
                 {
                   path: "rate-approval",
                   lazy: async () => ({

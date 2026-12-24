@@ -2,6 +2,7 @@
 // Server: GET /mis/my-email-log (MisController::myEmailLog) returns only rows where sent_by = the logged-in user.
 import { Page } from "components/shared/Page";
 import { EmailLogTab } from "./Mis22";
+import { MyBrandChanges } from "../approvals/environment-pending/Notices";
 
 export default function MyEmailLog() {
   return (
@@ -12,6 +13,7 @@ export default function MyEmailLog() {
           endpoint="/mis/my-email-log"
           intro="The report / invoice emails you have sent from the LIMS: to whom, what was attached and the result. Click a row for the full detail."
         />
+        <MyBrandChanges />
       </div>
     </Page>
   );
