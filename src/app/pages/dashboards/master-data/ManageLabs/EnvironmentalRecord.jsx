@@ -17,8 +17,8 @@ export default function ViewEnvironmentalRecord() {
 
   const [loading, setLoading] = useState(false);
   const [printLoading, setPrintLoading] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState("02");
-  const [selectedYear, setSelectedYear] = useState("2025");
+  const [selectedMonth, setSelectedMonth] = useState(() => String(new Date().getMonth() + 1).padStart(2, "0"));
+  const [selectedYear, setSelectedYear] = useState(() => String(new Date().getFullYear()));
   const [environmentalData, setEnvironmentalData] = useState(null);
 
   const monthNames = [
@@ -205,9 +205,9 @@ export default function ViewEnvironmentalRecord() {
                 onChange={(e) => setSelectedYear(e.target.value)}
                 className="px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option>2025</option>
-                <option>2024</option>
-                <option>2023</option>
+                {Array.from({ length: new Date().getFullYear() - 2022 }, (_, i) => new Date().getFullYear() - i).map((year) => (
+                  <option key={year}>{year}</option>
+                ))}
               </select>
             </div>
             <Button

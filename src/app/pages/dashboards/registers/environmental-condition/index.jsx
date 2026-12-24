@@ -10,7 +10,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import clsx from "clsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router";
 import axios from "utils/axios";
 
@@ -19,6 +19,7 @@ import { Table, Card, THead, TBody, Th, Tr, Td } from "components/ui";
 import { TableSortIcon } from "components/shared/table/TableSortIcon";
 import { Page } from "components/shared/Page";
 import { Toolbar } from "./Toolbar";
+import { downloadCsv, downloadExcel } from "utils/exportList";
 import { useLockScrollbar, useDidUpdate, useLocalStorage } from "hooks";
 import { fuzzyFilter } from "utils/react-table/fuzzyFilter";
 import { useSkipper } from "utils/react-table/useSkipper";
@@ -43,13 +44,19 @@ export default function EnvironmentalCondition() {
   const [tableData, setTableData] = useState([]);
   const [loading, setLoading] = useState(false);
   
-  // Filters matching PHP code
-  const [filters, setFilters] = useState({
-    year: "",
-    month: "",
-    labid: "",
-  });
+  // Search boxes filter the loaded lab list on screen
+  const [filters, setFilters] = useState({ lab: "", user: "", master: "" });
 
+  const filteredData = useMemo(() => {
+    const has = (value, term) =>
+      String(value ?? "").toLowerCase().includes(term.trim().toLowerCase());
+    return tableData.filter(
+      (row) =>
+        has(row.name, filters.lab) &&
+        has(row.alloted_user, filters.user) &&
+        has(row.alloted_masters, filters.master),
+    );
+  }, [tableData, filters]);
 
   // Fetch environmental condition data using PHP endpoint
   const fetchEnvironmentalData = async () => {
@@ -57,7 +64,7 @@ export default function EnvironmentalCondition() {
       setLoading(true);
       
       // Use the correct API endpoint provided by the user
-      const res = await axios.get("/register/viewenviornmental-condition", { params: filters });
+      const res = await axios.get("/register/viewenviornmental-condition");
       
       let rows = res.data?.data || [];
       
@@ -78,41 +85,16 @@ export default function EnvironmentalCondition() {
     }
   };
 
-  const handleSearch = (e) => {
-    e?.preventDefault?.();
+  useEffect(() => {
     fetchEnvironmentalData();
-  };
+  }, []);
 
-  const handleExport = (e) => {
-    e?.preventDefault?.();
-    // Create form data for export request
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = '/registers/exportcrmlist';
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value && (typeof value !== 'object' || value.length > 0)) {
-        if (Array.isArray(value)) {
-          value.forEach(val => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = `${key}[]`;
-            input.value = val;
-            form.appendChild(input);
-          });
-        } else {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = key;
-          input.value = value;
-          form.appendChild(input);
-        }
-      }
-    });
-    
-    document.body.appendChild(form);
-    form.submit();
-    document.body.removeChild(form);
+  // Export = the lab rows now shown, in the order shown
+  const exportRows = (download) => {
+    const rows = table
+      .getPrePaginationRowModel()
+      .rows.map(({ original: r }) => [r.record_id, r.name, r.alloted_user, r.alloted_masters]);
+    download("Environmental Record", ["ID", "Name", "Alloted user", "Alloted Masters"], rows);
   };
 
   const handleFilterChange = (name, value) => {
@@ -178,7 +160,7 @@ export default function EnvironmentalCondition() {
   ];
 
   const table = useReactTable({
-    data: tableData,
+    data: filteredData,
     columns: environmentalColumns,
     state: {
       globalFilter,
@@ -235,8 +217,10 @@ export default function EnvironmentalCondition() {
       <Toolbar
         filters={filters}
         onChange={handleFilterChange}
-        onSearch={handleSearch}
-        onExport={handleExport}
+        onClear={() => setFilters({ lab: "", user: "", master: "" })}
+        onExportCsv={() => exportRows(downloadCsv)}
+        onExportExcel={() => exportRows(downloadExcel)}
+        canExport={filteredData.length > 0}
       />
       <div className="transition-content w-full pb-5">
         <div
@@ -315,7 +299,7 @@ export default function EnvironmentalCondition() {
                         ))}
                       </Tr>
                     ))}
-                    {tableData.length === 0 && !loading && (
+                    {filteredData.length === 0 && !loading && (
                       <Tr>
                         <Td colSpan={visibleColumns.length} className="py-10 text-center text-gray-500">
                           No environmental condition items found for the selected criteria.
