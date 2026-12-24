@@ -276,6 +276,14 @@ export function HodCards({ dept, department, dashboardData }) {
 
       {instrumentCards}
 
+      {dept === "environment" ? (
+        <Group title="Dispatch">
+          <Card title="Dispatch details" hint="Customer, LRN, BRN, reporting and billing address" right={<Link to="/dashboards/home/hod/dispatch" className="rounded-md bg-primary-600 px-3 py-1 text-xs font-medium text-white">Open</Link>}>
+            <Link to="/dashboards/home/hod/dispatch" className="col-span-full text-sm font-medium text-primary-600 hover:underline">Search, download and print</Link>
+          </Card>
+        </Group>
+      ) : null}
+
       <Group title="Chemist-wise pending samples">
         {chemists.loading ? (
           <div className="text-sm text-gray-500">Loading...</div>

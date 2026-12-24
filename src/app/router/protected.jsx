@@ -150,6 +150,12 @@ const protectedRoutes = {
               }),
             },
             {
+              path: "home/hod/dispatch",
+              lazy: async () => ({
+                Component: (await import("app/pages/dashboards/home/hod/DispatchDetailsPage")).default,
+              }),
+            },
+            {
               path: "home/hod/equipment",
               lazy: async () => ({
                 Component: (await import("app/pages/dashboards/home/hod/EquipmentPage")).default,

@@ -67,7 +67,20 @@ const searchText = (c, r) => String((c.csv ? c.csv(r) : r[c.key]) ?? "").toLower
 const compare = (a, b) => (a !== "" && b !== "" && !Number.isNaN(Number(a)) && !Number.isNaN(Number(b)) ? Number(a) - Number(b) : String(a).localeCompare(String(b), undefined, { numeric: true }));
 
 // columns: [{key, label, render?(row), csv?(row)}]; search looks at searchKeys
-export function DataTable({ columns, rows, searchKeys = [], name, loading, foot }) {
+// opt-in print: the filtered rows (all pages) as a plain table in a new window
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+function printRows(title, columns, rows) {
+  const w = window.open("", "_blank");
+  if (!w) return;
+  const head = columns.map((c) => `<th>${esc(c.label)}</th>`).join("");
+  const body = rows.map((r) => `<tr>${columns.map((c) => `<td>${esc(c.csv ? c.csv(r) : r[c.key])}</td>`).join("")}</tr>`).join("");
+  w.document.write(`<html><head><title>${esc(title)}</title><style>@page{size:landscape;margin:8mm}body{font-family:Arial,sans-serif;font-size:9px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:3px;text-align:left;vertical-align:top}</style></head><body><h3>${esc(title)} (${rows.length})</h3><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+}
+
+export function DataTable({ columns, rows, searchKeys = [], name, loading, foot, printTitle }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(100);
@@ -90,7 +103,8 @@ export function DataTable({ columns, rows, searchKeys = [], name, loading, foot 
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {searchKeys.length > 0 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search..." className="h-8 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-dark-500 dark:bg-dark-800" />}
         <span className="text-xs text-gray-500">{list.length} records</span>
-        <ExportButtons name={name} className="ml-auto" disabled={!list.length} getData={() => ({ headers: columns.map((c) => c.label), rows: list.map((r) => columns.map((c) => (c.csv ? c.csv(r) : r[c.key]))) })} />
+        {printTitle && <button type="button" disabled={!list.length} onClick={() => printRows(printTitle, columns, list)} className="ml-auto rounded-md border border-primary-500 px-3 py-1 text-xs font-medium text-primary-600 disabled:opacity-40">Print</button>}
+        <ExportButtons name={name} className={printTitle ? "" : "ml-auto"} disabled={!list.length} getData={() => ({ headers: columns.map((c) => c.label), rows: list.map((r) => columns.map((c) => (c.csv ? c.csv(r) : r[c.key]))) })} />
       </div>
       <div className="w-full overflow-x-auto">
         <table className="w-full border-collapse text-sm">
