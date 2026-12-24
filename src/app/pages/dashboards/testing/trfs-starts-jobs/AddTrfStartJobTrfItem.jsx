@@ -557,7 +557,7 @@ export default function TrfProductsList() {
               {(brandMe?.can_request || brandMe?.is_approver) && (
                 <>
                   <Link to={`/dashboards/testing/trfs-starts-jobs/sample-slip/${id}`} className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600">Print All Slips</Link>
-                  <Link to="/dashboards/approvals/environment-pending" className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600">Brand/Source changes</Link>
+                  <Link to={brandMe.is_approver ? "/dashboards/approvals/environment-pending" : "/dashboards/mis-email-log"} className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600">Brand/Source changes</Link>
                 </>
               )}
               {canAddItem && (
