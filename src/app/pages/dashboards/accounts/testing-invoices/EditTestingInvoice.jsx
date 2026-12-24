@@ -21,7 +21,8 @@
 //   total       = subtotal2 + tax (2dp)
 //   finaltotal  = Math.round(total),  roundoff = finaltotal - total
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { BisEditLines } from "./BisEditLines";
 import { useParams, useNavigate } from "react-router";
 import axios from "utils/axios";
 import { toast } from "sonner";
@@ -326,13 +327,41 @@ function PageSpinner() {
 // ─────────────────────────────────────────────────────────────────────────────
 export default function EditTestingInvoice() {
   const { id } = useParams();
-  // BIS Phase B (10-Dec-2026): a BIS parameter-wise bill is locked here (editing would merge its parameter lines back)
-  const [isBis, setIsBis] = useState(false);
+  // BIS parameter-wise bill. Saving an edit makes a new draft invoice, so its clause lines are written on the new one by
+  // /accounts/bis/apply (24-Dec-2026; before that the page was locked). bisState: "loading" | "no" | "yes" | "error"
+  const [bisState, setBisState] = useState("loading");
+  const [bisLines, setBisLines] = useState({}); // sample (trfProducts id) -> [{kind, id, name, rate}]
+  const [bisCatalog, setBisCatalog] = useState({}); // sample -> every clause / priced parameter of its package
+  const [irn, setIrn] = useState("");
+  const isBis = bisState === "yes";
   useEffect(() => {
     axios
       .get(`/accounts/bis/invoice/${id}`)
-      .then((r) => setIsBis(!!r.data?.is_bis))
-      .catch(() => setIsBis(false));
+      .then(async (r) => {
+        if (!r.data?.is_bis) return setBisState("no");
+        const bySample = {};
+        for (const l of r.data.lines ?? []) {
+          (bySample[Number(l.trfproduct)] ??= []).push({
+            kind: l.kind || "parameter",
+            id: Number(l.parameter),
+            name: l.name,
+            rate: String(Number(l.rate)),
+          });
+        }
+        const q = Object.keys(bySample).map((k) => `items[]=${k}`).join("&");
+        const info = (await axios.get(`/accounts/bis/item-parameters?${q}`)).data?.data ?? {};
+        const catalog = {};
+        for (const [sample, v] of Object.entries(info)) {
+          catalog[sample] = [
+            ...(v.bill_items ?? []).map((b) => ({ kind: "item", id: b.id, name: b.name, rate: String(b.price) })),
+            ...(v.parameters ?? []).map((p) => ({ kind: "parameter", id: p.parameter_id, name: p.name, rate: String(p.rate ?? "") })),
+          ];
+        }
+        setBisCatalog(catalog);
+        setBisLines(bySample);
+        setBisState("yes");
+      })
+      .catch(() => setBisState("error"));
   }, [id]);
   const navigate = useNavigate();
 
@@ -419,6 +448,7 @@ export default function EditTestingInvoice() {
       const inv = d.invoice ?? d;
 
       setInvoiceNo(inv.invoiceno ?? "");
+      setIrn(inv.irn ?? "");
 
       const cid = String(inv.customerid ?? "");
       let effCid = cid;
@@ -684,9 +714,59 @@ export default function EditTestingInvoice() {
     }
   };
 
+  // A BIS sample's rate is always the sum of its clause lines, also after the items are loaded again
+  useEffect(() => {
+    let changed = false;
+    const next = items.map((it) => {
+      const lines = bisLines[Number(it.id)];
+      if (!lines) return it;
+      const sum = Math.round(lines.reduce((a, l) => a + (parseFloat(l.rate) || 0), 0) * 100) / 100;
+      if (Number(it.rate) === sum) return it;
+      changed = true;
+      return { ...it, rate: sum };
+    });
+    if (changed) setItems(next);
+  }, [items, bisLines]);
+
+  const changeBisLines = (item, lines) =>
+    setBisLines((o) => ({ ...o, [Number(item.id)]: lines }));
+
+  // What is wrong with the clause lines, checked before saving so the new invoice never ends up without them
+  const bisProblem = () => {
+    if (irn) return "This BIS bill already has an e-invoice and cannot be edited.";
+    for (const item of items) {
+      const lines = bisLines[Number(item.id)];
+      if (!lines) continue;
+      const catalog = bisCatalog[Number(item.id)] ?? [];
+      if (!lines.length) return `Keep at least one clause for ${item.name}, or remove the sample.`;
+      if (lines.some((l) => !(parseFloat(l.rate) > 0))) return `Every clause of ${item.name} needs a rate above 0.`;
+      if (lines.some((l) => !catalog.some((c) => c.kind === l.kind && c.id === l.id)))
+        return `Remove the clauses of ${item.name} that are no longer in Test Packages.`;
+    }
+    return "";
+  };
+
+  const bisPayload = () =>
+    items
+      .filter((i) => bisLines[Number(i.id)])
+      .map((i) => {
+        const lines = bisLines[Number(i.id)];
+        const pick = (kind) => lines.filter((l) => l.kind === kind);
+        const rates = (kind) => Object.fromEntries(pick(kind).map((l) => [l.id, parseFloat(l.rate)]));
+        return {
+          item: Number(i.id),
+          parameters: pick("parameter").map((l) => l.id),
+          bill_items: pick("item").map((l) => l.id),
+          rates: { parameter: rates("parameter"), item: rates("item") },
+        };
+      });
+
   // ── 5. Submit → POST /accounts/update-testing-invoice ─────────────────────
   const handleSubmit = async () => {
-    if (isBis) return toast.error("This is a BIS parameter-wise bill - it cannot be edited. Cancel it and create it again.");
+    if (bisState === "loading") return toast.error("Still loading the invoice, please wait");
+    if (bisState === "error") return toast.error("Could not check the BIS lines of this invoice. Reload the page and try again.");
+    const problem = isBis ? bisProblem() : "";
+    if (problem) return toast.error(problem);
     if (!customerid) return toast.error("Please select a customer");
     if (!manualMode && !selectedPo) return toast.error("Please select a PO Number");
     if (!manualMode && !selectedInwards.length) return toast.error("Please select at least one Inward Entry");
@@ -752,6 +832,17 @@ export default function EditTestingInvoice() {
 
       if (ok) {
         toast.success(res.data.message ?? "Invoice updated successfully ✅");
+        const bisItems = isBis ? bisPayload() : [];
+        if (bisItems.length) {
+          const failed = (why) =>
+            toast.error(`Invoice saved, but the BIS clause lines were not written: ${why}. Please inform support before approving it.`, { duration: 15000 });
+          try {
+            const r2 = await axios.post("/accounts/bis/apply", { invoiceid: Number(res.data.invoice_id), items: bisItems });
+            if (!r2.data?.status) failed(r2.data?.message ?? "unknown reason");
+          } catch (e2) {
+            failed(e2?.response?.data?.message ?? "server error");
+          }
+        }
         navigate("/dashboards/accounts/testing-invoices");
       } else {
         toast.error(res.data.message ?? "Failed to update invoice");
@@ -930,8 +1021,8 @@ export default function EditTestingInvoice() {
                     </thead>
                     <tbody>
                       {items.map((item, idx) => (
+                        <Fragment key={item._key}>
                         <tr
-                          key={item._key}
                           className="border-b border-gray-100 odd:bg-white even:bg-gray-50 dark:border-dark-700 dark:odd:bg-dark-900 dark:even:bg-dark-800"
                         >
                           <td className="px-3 py-2 text-gray-500">{idx + 1}</td>
@@ -969,6 +1060,8 @@ export default function EditTestingInvoice() {
                             <input
                               type="number"
                               value={item.rate}
+                              readOnly={!!bisLines[Number(item.id)]}
+                              title={bisLines[Number(item.id)] ? "Sum of the clause rates below" : undefined}
                               onChange={(e) =>
                                 setItems((prev) =>
                                   prev.map((it) =>
@@ -991,6 +1084,16 @@ export default function EditTestingInvoice() {
                             </button>
                           </td>
                         </tr>
+                        {bisLines[Number(item.id)] && (
+                          <BisEditLines
+                            lines={bisLines[Number(item.id)]}
+                            catalog={bisCatalog[Number(item.id)]}
+                            colSpan={hasMeterGlobal ? 5 : 4}
+                            hasMeterGlobal={hasMeterGlobal}
+                            onChange={(lines) => changeBisLines(item, lines)}
+                          />
+                        )}
+                        </Fragment>
                       ))}
                     </tbody>
                   </table>
@@ -1140,14 +1243,16 @@ export default function EditTestingInvoice() {
           {/* ══ Submit ══ */}
           {isBis && (
             <div className="mt-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-              This is a BIS parameter-wise bill. It cannot be edited here - cancel it and create it again to change it.
+              {irn
+                ? "This BIS bill already has an e-invoice and cannot be edited."
+                : "BIS clause-wise bill: change a rate, remove a clause or add one. The sample rate is the sum of its clauses."}
             </div>
           )}
           <div className="mt-6 flex justify-end border-t border-gray-200 pt-4 dark:border-dark-600">
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={saving || isBis}
+              disabled={saving || bisState === "loading" || bisState === "error" || (isBis && !!irn)}
               className="inline-flex items-center gap-2 rounded-md bg-green-600 px-6 py-2 text-sm font-semibold text-white shadow hover:bg-green-700 disabled:opacity-60"
             >
               {saving && (
