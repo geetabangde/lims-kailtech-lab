@@ -18,6 +18,7 @@ import { GradingTable } from "components/shared/GradingTable";
 import { ExportWithLHButton } from "./ExportReportWithLH";
 import { ExportWoLHButton } from "./ExportReportWoLH";
 import { PrintAacReportButton } from "../signed-reports/PrintAacReportButton";
+import { hasBdlResult } from "utils/bdlResult";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function formatDate(dateStr) {
@@ -898,7 +899,7 @@ export default function DraftReportView() {
                   </tbody>
                 </table>
               </div>
-              {hasSplitSpecs && (
+              {hasSplitSpecs && hasBdlResult(results) && (
                 <div className="mt-2 text-xs font-bold text-gray-800 dark:text-gray-200">
                   Abbreviation : BDL – Below detection limit
                 </div>

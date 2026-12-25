@@ -21,6 +21,7 @@ import {
 import { PrintExportTestingReportWOLHButton } from "../signed-reports/ExportTestingReportWOLH";
 import { PrintAacReportButton } from "../signed-reports/PrintAacReportButton";
 import { GradingTable } from "components/shared/GradingTable";
+import { hasBdlResult } from "utils/bdlResult";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -613,7 +614,7 @@ export default function ReviewByQaDetail() {
                   </tbody>
                 </table>
               </div>
-              {hasSplitSpecs && (
+              {hasSplitSpecs && hasBdlResult(test_results) && (
                 <div className="mt-2 text-xs font-bold text-gray-800 dark:text-gray-200">
                   Abbreviation : BDL – Below detection limit
                 </div>

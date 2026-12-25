@@ -5,6 +5,7 @@ import PropTypes from "prop-types";
 import { toast } from "sonner";
 import { IMAGE_HOST_API } from "configs/auth.config";
 import { GradingTable } from "components/shared/GradingTable";
+import { hasBdlResult } from "utils/bdlResult";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -397,7 +398,7 @@ export function HtmlResultsTable({ data }) {
         )}
       </tbody>
     </table>
-    {hasSplitSpecs && (
+    {hasSplitSpecs && hasBdlResult(test_results) && (
       <div style={{ marginTop: '5px', fontSize: '11px', textAlign: 'left', fontWeight: 'bold' }}>
         Abbreviation : BDL – Below detection limit
       </div>

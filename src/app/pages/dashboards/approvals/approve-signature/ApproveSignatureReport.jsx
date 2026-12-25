@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import clsx from "clsx";
 import { Page } from "components/shared/Page";
 import { getStoredPermissions } from "app/navigation/dashboards";
+import { hasBdlResult } from "utils/bdlResult";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -690,7 +691,7 @@ export default function ApproveSignatureReport() {
                   </tbody>
                 </table>
               </div>
-              {hasSplitSpecs && (
+              {hasSplitSpecs && hasBdlResult(test_results) && (
                 <div className="mt-2 text-xs font-bold text-gray-800 dark:text-gray-200">
                   Abbreviation : BDL – Below detection limit
                 </div>
