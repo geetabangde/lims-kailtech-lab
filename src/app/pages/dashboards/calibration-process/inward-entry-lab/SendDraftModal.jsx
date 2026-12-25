@@ -39,16 +39,49 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
 
   if (!isOpen) return null;
 
-  const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  // 25-Dec-2026: drafts of other inwards of the same customer + reporting customer can go in the same e-mail
+  const others = data?.others || [];
+  const inwardsIn = (sel) => others.filter((o) => o.items.some((i) => sel.includes(i.id)));
+  // customer To / CC of every inward that has a ticked certificate
+  const suggestFor = (sel) => {
+    const list = [data, ...inwardsIn(sel)];
+    const uniq = (key) => [...new Set(list.flatMap((x) => String(x?.[key] || '').split(/[\s,;]+/)).filter(Boolean))];
+    const toList = uniq('customer_to');
+    return { to: toList.join(', '), cc: uniq('customer_cc').filter((e) => !toList.includes(e)).join(', ') };
+  };
+  // changes the selection; in "customer" mode To / CC follow it unless the sender has edited them
+  const pick = (next) => {
+    if (mode === 'live') {
+      const before = suggestFor(selected);
+      const after = suggestFor(next);
+      if (to === before.to) setTo(after.to);
+      if (cc === before.cc) setCc(after.cc);
+    }
+    setSelected(next);
+  };
+  const toggle = (id) => pick(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const toggleInward = (o) => {
+    const ids = o.items.map((i) => i.id);
+    const rest = selected.filter((x) => !ids.includes(x));
+    pick(ids.every((id) => selected.includes(id)) ? rest : [...rest, ...ids]);
+  };
+  const itemRow = (i, indent) => (
+    <label key={i.id} className={`flex items-center gap-2 py-1 border-b last:border-0 cursor-pointer ${indent ? 'pl-8 pr-2' : 'px-2'}`}>
+      <input type="checkbox" checked={selected.includes(i.id)} onChange={() => toggle(i.id)} />
+      <span className="font-medium">{i.name}</span>
+      <span className="text-gray-500">{i.idno} {i.serialno ? `· ${i.serialno}` : ''} {i.location ? `(${i.location})` : ''}</span>
+      <span className="ml-auto rounded bg-gray-200 px-1.5 text-[10px] font-bold text-gray-700">DRAFT</span>
+    </label>
+  );
   const changeMode = (m) => {
     setMode(m);
     // switching to "customer": replace the pre-filled own address with the customer's e-mail from the inward / customer master
     // (same source as the final dispatch); still editable. Nothing is sent until the confirmations are ticked.
     if (m === 'live') {
-      if (!to.trim() || to === (data?.my_email || '')) setTo(data?.customer_to || '');
-      if (!cc.trim()) setCc(data?.customer_cc || '');
+      if (!to.trim() || to === (data?.my_email || '')) setTo(suggestFor(selected).to);
+      if (!cc.trim()) setCc(suggestFor(selected).cc);
     }
-    if (m === 'test' && (!to.trim() || to === (data?.customer_to || ''))) setTo(data?.my_email || '');
+    if (m === 'test' && (!to.trim() || to === suggestFor(selected).to)) setTo(data?.my_email || '');
   };
 
   const send = async () => {
@@ -58,7 +91,7 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
     setSending(true);
     try {
       const r = await axios.post('/dispatch-draft/send', {
-        inward_id: inwardId, item_ids: selected, mode, to, cc, note, confirm: true,
+        inward_id: inwardId, inward_ids: inwardsIn(selected).map((o) => o.inward_id), item_ids: selected, mode, to, cc, note, confirm: true,
         send_whatsapp: Boolean(data?.whatsapp_ready) && sendWa,
         whatsapp_numbers: waNumbers.split(/[\s,;]+/).filter(Boolean),
       });
@@ -78,7 +111,7 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
     }
   };
 
-  const canSend = !sending && data?.items?.length && confirmChecked && confirmResp && to.trim();
+  const canSend = !sending && selected.length && confirmChecked && confirmResp && to.trim();
 
   // 18-Nov-2026: rendered into <body>: inside the table's sticky Actions cell a fixed modal was clipped under the page header and could not be scrolled
   return createPortal(
@@ -91,19 +124,33 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
         {loading && <p>Loading...</p>}
         {!loading && data && (
           <>
-            <p className="text-gray-600">Inward {data.inward_id} &middot; {data.customer || '-'}. Only certificates in draft stage are listed. The e-mail clearly says these are DRAFT, not final.</p>
+            <p className="text-gray-600">Inward {data.inward_id}{data.type ? ` (${data.type})` : ''} &middot; {data.customer || '-'}. Only certificates in draft stage are listed. The e-mail clearly says these are DRAFT, not final.</p>
             {data.items.length === 0 ? (
               <p className="rounded border border-amber-300 bg-amber-50 text-amber-900 p-2">No certificate of this inward is in draft stage.</p>
             ) : (
               <div className="max-h-52 overflow-y-auto border rounded">
-                {data.items.map((i) => (
-                  <label key={i.id} className="flex items-center gap-2 px-2 py-1 border-b last:border-0 cursor-pointer">
-                    <input type="checkbox" checked={selected.includes(i.id)} onChange={() => toggle(i.id)} />
-                    <span className="font-medium">{i.name}</span>
-                    <span className="text-gray-500">{i.idno} {i.serialno ? `· ${i.serialno}` : ''} {i.location ? `(${i.location})` : ''}</span>
-                    <span className="ml-auto rounded bg-gray-200 px-1.5 text-[10px] font-bold text-gray-700">DRAFT</span>
-                  </label>
-                ))}
+                {data.items.map((i) => itemRow(i, false))}
+              </div>
+            )}
+            {others.length > 0 && (
+              <div>
+                <p className="mb-1 font-medium">Add drafts of other entries (same customer and reporting customer)</p>
+                <div className="max-h-52 overflow-y-auto border rounded">
+                  {others.map((o) => {
+                    const count = o.items.filter((i) => selected.includes(i.id)).length;
+                    return (
+                      <div key={o.inward_id} className="border-b last:border-0">
+                        <label className="flex items-center gap-2 px-2 py-1 cursor-pointer bg-gray-50 dark:bg-dark-700">
+                          <input type="checkbox" checked={count === o.items.length} onChange={() => toggleInward(o)} />
+                          <span className="font-medium">Inward {o.inward_id}</span>
+                          <span className="text-gray-500">{o.type}{o.date ? ` \u00b7 ${o.date.split('-').reverse().join('/')}` : ''}</span>
+                          <span className="ml-auto text-gray-500">{count ? `${count} of ${o.items.length}` : o.items.length} certificate{o.items.length === 1 ? '' : 's'}</span>
+                        </label>
+                        {count > 0 && o.items.map((i) => itemRow(i, true))}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
             <div className="flex gap-4">
