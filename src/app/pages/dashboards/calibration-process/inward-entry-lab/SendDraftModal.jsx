@@ -30,7 +30,7 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
       .then((r) => {
         const d = r.data?.data;
         setData(d);
-        setSelected((d?.items || []).map((i) => i.id));
+        setSelected((d?.items || []).filter((i) => !i.sent_on).map((i) => i.id)); // drafts already sent to the customer start unticked
         setTo(d?.my_email || ''); // test mode starts with the sender's own address (editable)
       })
       .catch((e) => toast.error(e?.message || 'Could not load the draft certificates.'))
@@ -63,13 +63,17 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
   const toggleInward = (o) => {
     const ids = o.items.map((i) => i.id);
     const rest = selected.filter((x) => !ids.includes(x));
-    pick(ids.every((id) => selected.includes(id)) ? rest : [...rest, ...ids]);
+    const unsent = o.items.filter((i) => !i.sent_on).map((i) => i.id);
+    pick(ids.some((id) => selected.includes(id)) ? rest : [...rest, ...unsent]);
   };
   const itemRow = (i, indent) => (
     <label key={i.id} className={`flex items-center gap-2 py-1 border-b last:border-0 cursor-pointer ${indent ? 'pl-8 pr-2' : 'px-2'}`}>
       <input type="checkbox" checked={selected.includes(i.id)} onChange={() => toggle(i.id)} />
       <span className="font-medium">{i.name}</span>
       <span className="text-gray-500">{i.idno} {i.serialno ? `· ${i.serialno}` : ''} {i.location ? `(${i.location})` : ''}</span>
+      {i.sent_on && (
+        <span className="rounded bg-sky-100 px-1.5 text-[10px] font-bold text-sky-800">Already sent {i.sent_on.split('-').reverse().join('/')}</span>
+      )}
       <span className="ml-auto rounded bg-gray-200 px-1.5 text-[10px] font-bold text-gray-700">DRAFT</span>
     </label>
   );
@@ -141,7 +145,7 @@ export default function SendDraftModal({ isOpen, onClose, inwardId }) {
                     return (
                       <div key={o.inward_id} className="border-b last:border-0">
                         <label className="flex items-center gap-2 px-2 py-1 cursor-pointer bg-gray-50 dark:bg-dark-700">
-                          <input type="checkbox" checked={count === o.items.length} onChange={() => toggleInward(o)} />
+                          <input type="checkbox" checked={count > 0} onChange={() => toggleInward(o)} />
                           <span className="font-medium">Inward {o.inward_id}</span>
                           <span className="text-gray-500">{o.type}{o.date ? ` \u00b7 ${o.date.split('-').reverse().join('/')}` : ''}</span>
                           <span className="ml-auto text-gray-500">{count ? `${count} of ${o.items.length}` : o.items.length} certificate{o.items.length === 1 ? '' : 's'}</span>

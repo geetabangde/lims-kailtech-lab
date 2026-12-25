@@ -16,6 +16,10 @@ const DEFAULT_CALIBRATION_CC = ['dharmendra@kailtech.net', 'calibration@kailtech
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const splitEmailText = (text) => String(text || '').split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean);
 
+// 25-Dec-2026: dd/mm/yyyy of an ISO date
+const dmy = (v) => String(v || '').slice(0, 10).split('-').reverse().join('/');
+const MULTI_INWARD_MAX_BYTES = 17 * 1024 * 1024;
+
 export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfId, onSuccess }) {
   // Calibration batch = inwardId (default); Testing batch = trfId (reports of one TRF)
   const isTesting = !inwardId && !!trfId;
@@ -120,14 +124,15 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
         setReferenceType(d.po_options?.recommended_type || 'po_number');
 
         // Select all approved items by default
+        // certificates already sent to the customer start unticked
         const approvedIds = (d.items || [])
-          .filter((item) => item.is_approved)
+          .filter((item) => item.is_approved && !item.sent_on)
           .map((item) => item.id);
         setSelectedItemIds(approvedIds);
         setIncludeInvoiceTesting(Boolean(d.invoices && d.invoices.length > 0));
         // every approved row that has a ready tax invoice starts ticked; the operator can untick any row
         setInvoiceItemIds(
-          (d.items || []).filter((item) => item.is_approved && item.invoice_ok === true).map((item) => item.id)
+          (d.items || []).filter((item) => item.is_approved && item.invoice_ok === true && !item.sent_on).map((item) => item.id)
         );
         setSendWhatsApp(Boolean(d.whatsapp_ready));
         {
@@ -225,6 +230,47 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
     }
   };
 
+  // 25-Dec-2026: certificates of other inwards (same customer and reporting customer) in the same e-mail.
+  // Their rows join data.items, so the invoice column, blockers and counts work the same for them.
+  const addedInwards = [...new Set((data?.items || []).map((i) => i.inward_id).filter(Boolean))];
+  const toggleInward = (o) => {
+    const adding = !addedInwards.includes(o.inward_id);
+    const rowIds = o.items.map((i) => i.id);
+    const unsent = o.items.filter((i) => !i.sent_on);
+    setData((d) => {
+      const items = adding ? [...d.items, ...o.items] : d.items.filter((i) => i.inward_id !== o.inward_id);
+      const bytes = items.reduce((sum, i) => sum + (i.file_size_bytes || 0), 0);
+      const multi = items.some((i) => i.inward_id);
+      return {
+        ...d,
+        items,
+        summary: {
+          ...d.summary,
+          base: d.summary?.base || d.summary,
+          ...(multi
+            ? { total_bytes: bytes, total_formatted: `${(bytes / 1048576).toFixed(2)} MB`, split_required: false }
+            : d.summary?.base || d.summary),
+        },
+      };
+    });
+    setSelectedItemIds((prev) => (adding ? [...prev, ...unsent.map((i) => i.id)] : prev.filter((id) => !rowIds.includes(id))));
+    setInvoiceItemIds((prev) =>
+      adding ? [...prev, ...unsent.filter((i) => i.invoice_ok === true).map((i) => i.id)] : prev.filter((id) => !rowIds.includes(id))
+    );
+    const others = (data?.others || []).filter((x) => addedInwards.includes(x.inward_id) && x.inward_id !== o.inward_id);
+    const keep = new Set([
+      ...(data?.recipients?.to || []), ...(data?.recipients?.cc || []), ...DEFAULT_CALIBRATION_CC,
+      ...others.flatMap((x) => [...x.to, ...x.cc]),
+    ]);
+    if (adding) {
+      setToRecipients((prev) => [...new Set([...prev, ...o.to])]);
+      setCcRecipients((prev) => [...new Set([...prev, ...o.cc.filter((e) => !o.to.includes(e) && !toRecipients.includes(e))])]);
+    } else {
+      setToRecipients((prev) => prev.filter((e) => keep.has(e) || !o.to.includes(e)));
+      setCcRecipients((prev) => prev.filter((e) => keep.has(e) || !o.cc.includes(e)));
+    }
+  };
+
   // Handle PO selection toggle
   const handleReferenceSelect = (type, value) => {
     setReferenceType(type);
@@ -285,6 +331,9 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
         to_recipients: finalTo,
         cc_recipients: finalCc,
         selected_item_ids: selectedItemIds,
+        ...(isTesting
+          ? {}
+          : { inward_ids: [...new Set((data?.items || []).filter((i) => i.inward_id && selectedItemIds.includes(i.id)).map((i) => i.inward_id))] }),
         custom_note: customNote.trim() || null,
         skip_undo_buffer: skipUndoBuffer,
         test_mode: testMode,
@@ -448,6 +497,15 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
       certificate: 'Tax invoice',
       name: invoiceNosOn.join(', '),
       reason: `The rows ticked for a tax invoice belong to ${invoiceNosOn.length} different invoices (${invoiceNosOn.join(', ')}). One e-mail can carry one invoice: untick the rows of the other invoice(s).`,
+    });
+  }
+  const selectedBytes = (data?.items || []).filter((i) => selectedItemIds.includes(i.id)).reduce((sum, i) => sum + (i.file_size_bytes || 0), 0);
+  if ((data?.items || []).some((i) => i.inward_id && selectedItemIds.includes(i.id)) && selectedBytes > MULTI_INWARD_MAX_BYTES) {
+    blockers.push({
+      item_id: 0,
+      certificate: 'E-mail size',
+      name: `${(selectedBytes / 1048576).toFixed(1)} MB`,
+      reason: 'Certificates of several inwards can be at most 17 MB in one e-mail. Untick some inwards and send them separately.',
     });
   }
   const problemItemIds = [...new Set(blockers.map((b) => b.item_id))];
@@ -1131,6 +1189,16 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
                           </td>
                           <td className="p-2.5 font-bold text-gray-900 dark:text-white">
                             {item.certificateno}
+                            {item.inward_id && (
+                              <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] bg-indigo-100 text-indigo-800 font-semibold">
+                                Inward {item.inward_id}
+                              </span>
+                            )}
+                            {item.sent_on && (
+                              <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] bg-gray-200 text-gray-700 font-semibold">
+                                Already sent {dmy(item.sent_on)}
+                              </span>
+                            )}
                             {!item.is_approved && (
                               <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-semibold">
                                 Awaiting Approval / Signature
@@ -1188,6 +1256,28 @@ export default function SendBatchDispatchModal({ isOpen, onClose, inwardId, trfI
                   </table>
                 </div>
               </div>
+
+              {(data?.others || []).length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-gray-900 dark:text-white">
+                    Add certificates of other entries (same customer and reporting customer)
+                  </h4>
+                  <p className="text-[11px] text-gray-500">Ticked entries join the list above. Certificates already sent stay unticked.</p>
+                  <div className="max-h-40 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-xl text-xs">
+                    {data.others.map((o) => {
+                      const unsent = o.items.filter((i) => !i.sent_on).length;
+                      return (
+                        <label key={o.inward_id} className="flex items-center gap-2 px-3 py-1.5 border-b border-gray-100 dark:border-gray-800 last:border-0 cursor-pointer">
+                          <input type="checkbox" checked={addedInwards.includes(o.inward_id)} onChange={() => toggleInward(o)} className="rounded" />
+                          <span className="font-semibold">Inward {o.inward_id}</span>
+                          <span className="text-gray-500">{o.type}{o.date ? ` \u00b7 ${dmy(o.date)}` : ''}</span>
+                          <span className="ml-auto text-gray-500">{unsent} not sent{o.items.length > unsent ? `, ${o.items.length - unsent} already sent` : ''}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Linked Tax Invoice Banner with Operator Check/Uncheck Option */}
               {data?.invoices?.length > 0 ? (
