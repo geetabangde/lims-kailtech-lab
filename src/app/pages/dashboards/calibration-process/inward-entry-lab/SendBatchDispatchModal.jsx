@@ -11,7 +11,7 @@ const cleanWaNumber = (v) => {
 
 // Calibration dispatches: these Kailtech addresses are pre-selected in CC so the operator does not retype them
 // (they can still be removed with the x on the chip). Edit this list only.
-const DEFAULT_CALIBRATION_CC = ['dharmendra@kailtech.net', 'calibration@kailtech.com', 'bd3@kailtech.net'];
+const DEFAULT_CALIBRATION_CC = ['dharmendra@kailtech.net', 'calibration@kailtech.net', 'bd3@kailtech.net'];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const splitEmailText = (text) => String(text || '').split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean);
