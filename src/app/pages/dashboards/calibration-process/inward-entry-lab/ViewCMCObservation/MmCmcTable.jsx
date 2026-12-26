@@ -1,6 +1,6 @@
 import { formatUncertaintyValue } from "./viewCmcUtils";
 
-export const MmCmcTable = ({ data }) => (
+export const MmCmcTable = ({ data, readingLabel = "UUC" }) => (
   <div className="overflow-x-auto">
     <table className="w-full border-collapse text-[12px] text-gray-700 min-w-max">
       <thead>
@@ -19,11 +19,11 @@ export const MmCmcTable = ({ data }) => (
           <th className="border border-gray-300 px-1 py-2">Sr No</th>
           <th className="border border-gray-300 px-1 py-2">Unit Type</th>
           <th className="border border-gray-300 px-1 py-2">Mode</th>
-          <th className="border border-gray-300 px-1 py-2">UUC 1</th>
-          <th className="border border-gray-300 px-1 py-2">UUC 2</th>
-          <th className="border border-gray-300 px-1 py-2">UUC 3</th>
-          <th className="border border-gray-300 px-1 py-2">UUC 4</th>
-          <th className="border border-gray-300 px-1 py-2">UUC 5</th>
+          <th className="border border-gray-300 px-1 py-2">{readingLabel} 1</th>
+          <th className="border border-gray-300 px-1 py-2">{readingLabel} 2</th>
+          <th className="border border-gray-300 px-1 py-2">{readingLabel} 3</th>
+          <th className="border border-gray-300 px-1 py-2">{readingLabel} 4</th>
+          <th className="border border-gray-300 px-1 py-2">{readingLabel} 5</th>
           <th className="border border-gray-300 px-1 py-2">Unit</th>
           <th className="border border-gray-300 px-1 py-2">Calibration Point</th>
           <th className="border border-gray-300 px-1 py-2">Average</th>

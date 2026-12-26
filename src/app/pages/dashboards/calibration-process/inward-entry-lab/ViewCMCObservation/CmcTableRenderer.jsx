@@ -61,7 +61,7 @@ export const CmcTableRenderer = ({ suffix, customLayout, data, electricSafetyDat
       return <DpgCmcTable data={data} />;
     case "mm":
     case "sw":
-      return <MmCmcTable data={data} />;
+      return <MmCmcTable data={data} readingLabel="Master" />;
     case "odfm":
       return <OdfmCmcTable data={data} />;
     case "mt":
