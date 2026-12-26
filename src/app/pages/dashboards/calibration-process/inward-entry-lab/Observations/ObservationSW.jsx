@@ -101,8 +101,11 @@ export const getSWFieldType = (rowType, colIndex) => {
 // Every saved cell except the read-only set point is editable in PHP.
 // 2026-11-16 (lab): the Average cells (UUC + Master) are read-only too - they are always calculated
 // from the readings, so typing into them was silently overwritten on the next reading entry.
+// 2026-12-26 (lab): Uncertainty is no longer typed by hand in Step 3 (it is calculated in View CMC).
+// The column is hidden on the entry screen; values already saved stay as they are.
 export const isSWCellEditable = (rowType, colIndex) => (
-  colIndex !== SW_COLS.SET_POINT && colIndex !== SW_COLS.AVERAGE && getSWFieldType(rowType, colIndex) !== null
+  colIndex !== SW_COLS.SET_POINT && colIndex !== SW_COLS.AVERAGE && colIndex !== SW_COLS.UNCERTAINTY
+  && getSWFieldType(rowType, colIndex) !== null
 );
 
 /**
@@ -291,7 +294,7 @@ export const getSWTableConfig = (observations) => {
       subHeaders: {
         'Observation': ['1', '2', '3', '4', '5']
       },
-      remainingHeaders: ['Average', 'Error', 'Uncertainty']
+      remainingHeaders: ['Average', 'Error']
     },
     staticRows: rows,
     hiddenInputs: hiddenInputs,

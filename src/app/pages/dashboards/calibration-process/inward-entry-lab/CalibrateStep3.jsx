@@ -12739,6 +12739,8 @@ const CalibrateStep3 = () => {
                                       const spansBothRows = selectedTableData.rowSpanColumns?.includes(colIndex);
                                       // Sr. No., Set Value, Error and Uncertainty are merged into the UUC row (PHP rowspan="2")
                                       if (spansBothRows && rowType !== 'uuc') return null;
+                                      // Manual Uncertainty entry removed (lab, 26-12-2026)
+                                      if (colIndex === SW_COLS.UNCERTAINTY) return null;
                                       const tdProps = {
                                         rowSpan: spansBothRows ? 2 : undefined,
                                         className: 'px-3 py-2 whitespace-nowrap text-sm border-r border-gray-200 dark:border-gray-600 last:border-r-0 align-middle',
@@ -12753,8 +12755,7 @@ const CalibrateStep3 = () => {
                                       }
 
                                       const isEditable = isSWCellEditable(rowType, colIndex);
-                                      // Uncertainty is free text in PHP; everything else numeric
-                                      const fieldType = colIndex === SW_COLS.UNCERTAINTY ? 'text' : 'numeric';
+                                      const fieldType = 'numeric';
                                       return (
                                         <td key={colIndex} {...tdProps}>
                                           <input
