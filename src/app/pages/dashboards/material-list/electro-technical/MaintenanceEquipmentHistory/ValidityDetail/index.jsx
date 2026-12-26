@@ -39,6 +39,7 @@ import { Toolbar } from "./Toolbar";
 import { useThemeContext } from "app/contexts/theme/context";
 import { getUserAgentBrowser } from "utils/dom/getUserAgentBrowser";
 import { useNavigate } from "react-router";
+import { openPage } from "./openPage";
 
 const isSafari = getUserAgentBrowser() === "Safari";
 
@@ -115,17 +116,17 @@ export default function ValidityDetailsTable() {
     setUncertaintyPagination((prev) => ({ ...prev, pageIndex: 0 }));
   };
 
-  const handleBackNavigation = () => {
+  const handleBackNavigation = (event) => {
     if (urlParams.fid && urlParams.labId) {
-      navigate(
+      openPage(event, navigate, 
         `${labBase()}/maintenance-equipment-history?fid=${urlParams.fid}&labId=${urlParams.labId}`,
       );
     } else if (urlParams.fid) {
-      navigate(
+      openPage(event, navigate, 
         `${labBase()}/maintenance-equipment-history?fid=${urlParams.fid}`,
       );
     } else {
-      navigate(
+      openPage(event, navigate, 
         `${labBase()}/maintenance-equipment-history`,
       );
     }
@@ -365,12 +366,12 @@ export default function ValidityDetailsTable() {
           <Button
             className="h-8 space-x-1.5 rounded-md px-3 text-xs"
             color="primary"
-            onClick={() => {
+            onClick={(event) => {
               const params = new URLSearchParams();
               if (urlParams.fid) params.append("fid", urlParams.fid);
               if (urlParams.cid) params.append("cid", urlParams.cid);
               if (urlParams.labId) params.append("labId", urlParams.labId);
-              navigate(
+              openPage(event, navigate, 
                 `${labBase()}/maintenance-equipment-history/validity-detail/add-new-master-matrix?${params.toString()}`,
               );
             }}
@@ -576,12 +577,12 @@ export default function ValidityDetailsTable() {
               <Button
                 className="h-8 space-x-1.5 rounded-md px-3 text-xs"
                 color="primary"
-                onClick={() => {
+                onClick={(event) => {
                   const params = new URLSearchParams();
                   if (urlParams.fid) params.append("fid", urlParams.fid);
                   if (urlParams.cid) params.append("cid", urlParams.cid);
                   if (urlParams.labId) params.append("labId", urlParams.labId);
-                  navigate(
+                  openPage(event, navigate, 
                     `${labBase()}/maintenance-equipment-history/validity-detail/add-new-uncertainty-matrix?${params.toString()}`,
                   );
                 }}

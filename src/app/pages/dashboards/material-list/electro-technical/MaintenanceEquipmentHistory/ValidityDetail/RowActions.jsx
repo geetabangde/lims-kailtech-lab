@@ -6,6 +6,7 @@ import PropTypes from "prop-types";
 import { ConfirmModal } from "components/shared/ConfirmModal";
 import { Button } from "components/ui";
 import { useNavigate, useLocation } from "react-router";
+import { openPage } from "./openPage";
 import { PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 const confirmMessages = {
@@ -47,7 +48,7 @@ export function RowActions({ row, table }) {
   const state = deleteError ? "error" : deleteSuccess ? "success" : "pending";
 
   // Handle Edit with URL parameters
-  const handleEdit = () => {
+  const handleEdit = (event) => {
     // Extract URL parameters
     const params = new URLSearchParams(location.search);
     const fid = params.get("fid") || "";
@@ -66,11 +67,11 @@ export function RowActions({ row, table }) {
     const fromUncertaintyTable = table.options.meta?.isUncertaintyTable;
     
     if (fromUncertaintyTable) {
-      navigate(
+      openPage(event, navigate, 
         `${labBase()}/maintenance-equipment-history/validity-detail/edit-new-uncertinity-master-matrix?${queryParams.toString()}`
       );
     } else {
-      navigate(
+      openPage(event, navigate, 
         `${labBase()}/maintenance-equipment-history/validity-detail/edit-new-master-matrix?${queryParams.toString()}`
       );
     }
