@@ -180,6 +180,8 @@ const MasterChecklistForm = () => {
     
     if (!formData.checkPoint.trim()) {
       newErrors.checkPoint = 'Check point is required';
+    } else if (Number.isNaN(Number(formData.checkPoint))) {
+      newErrors.checkPoint = 'Check point must be a number';
     }
     
     if (!formData.unit) {
@@ -188,6 +190,8 @@ const MasterChecklistForm = () => {
     
     if (!formData.acceptanceLimit.trim()) {
       newErrors.acceptanceLimit = 'Acceptance limit is required';
+    } else if (Number.isNaN(Number(formData.acceptanceLimit))) {
+      newErrors.acceptanceLimit = 'Acceptance limit must be a number';
     }
     
     setErrors(newErrors);
@@ -200,6 +204,11 @@ const MasterChecklistForm = () => {
       return;
     }
 
+    if (!id) {
+      toast.error('Open this form from a checklist page');
+      return;
+    }
+
     try {
       setLoading(true);
       
@@ -207,10 +216,10 @@ const MasterChecklistForm = () => {
         discipline: formData.discipline.value,
         equipformverif: formData.equipmentForVerification?.value || null,
         generalcheck: formData.generalCheck,
-        checkpoint: parseInt(formData.checkPoint) || 0,
+        checkpoint: formData.checkPoint.trim(),
         unit: formData.unit.value,
-        acceptancelimit: parseInt(formData.acceptanceLimit) || 0,
-        masterid: parseInt(id) || 96
+        acceptancelimit: formData.acceptanceLimit.trim(),
+        masterid: parseInt(id)
       };
 
       console.log('=== SUBMITTING MASTER CHECKLIST ===');
@@ -228,9 +237,7 @@ const MasterChecklistForm = () => {
       
       // Navigate back to the checklist view after a short delay
       setTimeout(() => {
-        const redirectUrl = `/dashboards/material-list/electro-technical/view-checklist/${id || 96}`;
-        console.log('Redirecting to:', redirectUrl);
-        navigate(redirectUrl);
+        navigate(-1);
       }, 1000);
       
     } catch (error) {
@@ -256,7 +263,7 @@ const MasterChecklistForm = () => {
           <h1 className="text-lg font-medium text-gray-900">Add master Checklist</h1>
           <Button 
             className="bg-indigo-500 hover:bg-fuchsia-500 text-white px-4 py-2 rounded text-sm font-medium"
-            onClick={() => navigate(`/dashboards/material-list/electro-technical/view-checklist/${id || 96}`)}
+            onClick={() => navigate(-1)}
           >
             &lt;&lt; Back to Master Check List
           </Button>

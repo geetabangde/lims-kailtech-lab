@@ -194,7 +194,7 @@ function ViewChecklist() {
             </Button>
             <Button
               className="text-white px-4 py-2 rounded bg-indigo-500 hover:bg-fuchsia-500"
-              onClick={() => navigate("/dashboards/material-list/electro-technical/add-new-master-matrix")}
+              onClick={() => navigate(`/dashboards/material-list/electro-technical/add-new-master-matrix/${id}`)}
             >
               Add New Master Matrix
             </Button>
@@ -392,7 +392,7 @@ function ViewChecklist() {
           <h2 className="text-lg font-semibold text-gray-700">General Checklist</h2>
           <Button
             className="bg-indigo-500 hover:bg-fuchsia-500 text-white px-4 py-2 rounded"
-            onClick={() => navigate("/dashboards/material-list/electro-technical/add-new-general-checklist-matrix")}
+            onClick={() => navigate(`/dashboards/material-list/electro-technical/add-new-general-checklist-matrix/${id}`)}
           >
             Add New General Checklist Matrix
           </Button>

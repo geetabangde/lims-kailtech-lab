@@ -461,7 +461,7 @@ const protectedRoutes = {
                       }),
                     },
                     {
-                      path: "add-new-master-matrix",
+                      path: "add-new-master-matrix/:id?",
                       lazy: async () => ({
                         Component: (
                           await import(
@@ -471,7 +471,7 @@ const protectedRoutes = {
                       }),
                     },
                     {
-                      path: "add-new-general-checklist-matrix",
+                      path: "add-new-general-checklist-matrix/:id?",
                       lazy: async () => ({
                         Component: (
                           await import(

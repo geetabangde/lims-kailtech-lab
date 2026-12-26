@@ -57,6 +57,11 @@ const MasterChecklistForm = () => {
       return;
     }
 
+    if (!id) {
+      toast.error('Open this form from a checklist page');
+      return;
+    }
+
     try {
       setLoading(true);
       
@@ -65,7 +70,7 @@ const MasterChecklistForm = () => {
         quantity: parseInt(formData.quantity) || 0,
         condition: formData.condition,
         remark: formData.remark,
-        masterid: parseInt(id) || 96 // Use id from params or default to 96
+        masterid: parseInt(id)
       };
 
       await axios.post('/material/add-general-checklist', payload);
@@ -74,7 +79,7 @@ const MasterChecklistForm = () => {
       
       // Navigate back to the checklist view after a short delay
       setTimeout(() => {
-        navigate(`/dashboards/material-list/electro-technical/view-checklist/${id || 96}`);
+        navigate(-1);
       }, 1000);
       
     } catch (error) {
@@ -94,7 +99,7 @@ const MasterChecklistForm = () => {
           <h1 className="text-lg font-medium text-gray-900">Add General Checklist</h1>
           <Button 
             className="bg-indigo-500 hover:bg-fuchsia-500 text-white px-4 py-2 rounded text-sm font-medium"
-            onClick={() => navigate(`/dashboards/material-list/electro-technical/view-checklist/${id || 96}`)}
+            onClick={() => navigate(-1)}
           >
             ← Back to Master Check List
           </Button>
